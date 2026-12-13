@@ -6,7 +6,7 @@ import { useEffect, useRef } from "react";
 import { Divider, Hint, PhoneBar, PhoneScreen, Split } from "../../../../components/phone";
 import { useRevealSignal } from "../../../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline";
-import { cascade, wipe } from "../../../../utils/motion";
+import { cascade, stepIn } from "../../../../utils/motion";
 import type { BodyView } from "./frame";
 
 export type BodyTab = "today" | "plan" | "progress";
@@ -26,7 +26,7 @@ export const BodySplit = ({ view, tab, onTab }: TabProps & { view: BodyView }) =
     // nothing again: the numbers change in place, as on the desktop.
     const revealed = useRevealSignal();
     useRevealTimeline(revealed, (tl) => {
-        wipe(tl, "[data-body-top]");
+        stepIn(tl, "[data-body-top]");
         if (list.current) cascade(tl, list.current, 0.1);
     }, scope);
 

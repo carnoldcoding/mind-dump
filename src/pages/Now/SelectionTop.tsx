@@ -9,7 +9,7 @@ import { reviewPath } from '../../utils/categories';
 import { useRevealSignal } from '../../hooks/useRevealSignal';
 import { useRevealTimeline } from '../../hooks/useRevealTimeline';
 import { decode } from '../../utils/motion';
-import { scanWipe, stepIn } from './phoneMotion';
+import { scanWipe, stepIn } from '../../utils/motion';
 
 // The scan lines over a cover, from the prototype's scan-wipe.
 const SCAN_LINES = 'repeating-linear-gradient(0deg, transparent 0 2px, rgba(72,72,61,.18) 2px 3px)';

@@ -6,7 +6,7 @@ import type { Turn } from "../../../../../store/mindSession";
 import { levelForLogos } from "../../../../../utils/mindLevel";
 import { useRevealSignal } from "../../../../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../../../../hooks/useRevealTimeline";
-import { cascade, decode, fade, growth, wipe } from "../../../../../utils/motion";
+import { cascade, decode, fade, growth, stepIn } from "../../../../../utils/motion";
 import { Dots } from "../../../../../components/phone";
 import { BOSS_EVERY, ago, disciplineOf, isDue, landscapeFigures, newDisciplineValue, questGlyph } from "../model";
 import { readResult, type Milestone } from "../Teach/readResult";
@@ -24,7 +24,7 @@ const StatusStrip = ({ disciplineId }: { disciplineId: string | null }) => {
     const lastActive = useLastActive();
     const [open, setOpen] = useState(false);
     const scope = useRef<HTMLDivElement>(null);
-    useRevealTimeline(open, (tl) => { wipe(tl, "[data-strip-more]"); }, scope, [open]);
+    useRevealTimeline(open, (tl) => { stepIn(tl, "[data-strip-more]"); }, scope, [open]);
 
     const disc = disciplines.find(d => d._id === disciplineId) ?? null;
     const nodes = disc ? quests.filter(q => disciplineOf(q) === disc._id) : [];

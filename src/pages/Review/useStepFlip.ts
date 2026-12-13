@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import gsap from 'gsap';
 import { animationsDisabled } from '../../utils/animations';
-import { CARD_WIPE, cardDelay } from '../Now/phoneMotion';
+import { CARD_WIPE, cardDelay } from '../../utils/motion';
 
 /** Seconds and steps of a card's slide to its new place. */
 export const FLIP_SLIDE = { duration: 0.36, steps: 6 };

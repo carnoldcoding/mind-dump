@@ -3,18 +3,7 @@
 import { useRef } from "react";
 import { useRevealSignal } from "../../../../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../../../../hooks/useRevealTimeline";
-import { cascade } from "../../../../../utils/motion";
-
-/**
- * The prototype's step-in: a clip edge sweeps left to right in six steps over
- * 280 ms. Built on a reveal timeline, so motion off resolves it at once.
- */
-export const stepIn = (timeline: gsap.core.Timeline, target: Element) =>
-    timeline.fromTo(
-        target,
-        { clipPath: "inset(0 100% 0 0)" },
-        { clipPath: "inset(0 0% 0 0)", duration: 0.28, ease: "steps(6)", clearProps: "clipPath" },
-    );
+import { cascade, stepIn } from "../../../../../utils/motion";
 
 /**
  * The top of a Split steps in whole when the tab opens, then only `part`

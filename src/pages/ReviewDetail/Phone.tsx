@@ -11,7 +11,7 @@ import { ReviewCover } from "../../components/review/ReviewCover";
 import { useRevealSignal } from "../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { useRetained } from "../../hooks/useRetained";
-import { decode, fade, ripple, wipe } from "../../utils/motion";
+import { decode, fade, ripple, scanWipe, stepIn } from "../../utils/motion";
 import { SECTION_GLYPH, writtenSections } from "../../utils/critique";
 import AudioPlayer from "./AudioPlayer";
 import { creatorOf, sectionLabel, useReviewRecord } from "./useReviewRecord";
@@ -45,7 +45,7 @@ export const PhoneReviewDetail = () => {
     // The hero wipes, the title decodes over it, then the facts ripple in.
     const scope = useRef<HTMLDivElement>(null);
     useRevealTimeline(revealed, (tl) => {
-        wipe(tl, "[data-phone-cover]");
+        scanWipe(tl, "[data-phone-cover]");
         fade(tl, "[data-phone-title]", "<0.1");
         decode(tl, "[data-phone-title]", title.toUpperCase(), "<");
         ripple(tl, "[data-phone-fact]", "<0.1");
@@ -54,7 +54,7 @@ export const PhoneReviewDetail = () => {
     // A new section steps in, as the prototype's swapped content does.
     const articleRef = useRef<HTMLElement>(null);
     useRevealTimeline(revealed, (tl) => {
-        if (articleRef.current) wipe(tl, articleRef.current);
+        if (articleRef.current) stepIn(tl, articleRef.current);
     }, articleRef, [activeTab, loading]);
 
     const back = `/${parent}`;

@@ -3,7 +3,7 @@ import { useRevealTimeline } from "../../../../../hooks/useRevealTimeline";
 import { useLogSpending } from "../useLogSpending";
 import { ErrorLine } from "../ui";
 import type { Envelope } from "../../../../../types/finances";
-import { stepIn } from "./motion";
+import { stepIn } from "../../../../../utils/motion";
 
 const field = "h-11 bg-nier-100-lighter border border-nier-150 outline-none focus:border-nier-dark";
 

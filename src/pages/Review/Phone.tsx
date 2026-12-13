@@ -11,7 +11,7 @@ import type { Review as ReviewRecord } from '../../store/reviews';
 import { useRevealSignal } from '../../hooks/useRevealSignal';
 import { useRevealTimeline } from '../../hooks/useRevealTimeline';
 import { yearOf } from '../Now/lists';
-import { cardWipe } from '../Now/phoneMotion';
+import { cardWipe } from '../../utils/motion';
 import { Pips, SelectionTop, TopLine } from '../Now/SelectionTop';
 import {
     RATING_CELLS, RATING_MAX, RELEASE_SPAN, finishedBounds, finishedReadout, nextSpan, ratingBounds,

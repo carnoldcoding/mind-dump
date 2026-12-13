@@ -4,7 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { MindQuest } from "../../../../../types/mind";
 import { useMindGraph } from "../../../../../store/mind";
 import { useRevealTimeline } from "../../../../../hooks/useRevealTimeline";
-import { decode, fade, wipe } from "../../../../../utils/motion";
+import { decode, fade, stepIn } from "../../../../../utils/motion";
 import { Split } from "../../../../../components/phone";
 import { groupByDiscipline, isDue } from "../model";
 import { Chronicle, Lore, Overview, type Tab } from "../Map/NodeDetail";
@@ -24,11 +24,11 @@ const QuestDetail = ({ quest, quests, onPick }: { quest: MindQuest; quests: Mind
 
     // A new Quest wipes in and its title decodes; a new tab wipes its body in.
     useRevealTimeline(true, (tl) => {
-        wipe(tl, "[data-quest-top]");
+        stepIn(tl, "[data-quest-top]");
         fade(tl, "[data-detail-title]", "<");
         decode(tl, "[data-detail-title]", title, "<");
     }, scope, [quest._id]);
-    useRevealTimeline(true, (tl) => { wipe(tl, "[data-tab-body]"); }, scope, [tab]);
+    useRevealTimeline(true, (tl) => { stepIn(tl, "[data-tab-body]"); }, scope, [tab]);
 
     return (
         <div ref={scope} className="p-3">

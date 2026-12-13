@@ -8,7 +8,7 @@ import { useReviews, type Review } from '../../store/reviews';
 import { useRevealSignal } from '../../hooks/useRevealSignal';
 import { useRevealTimeline } from '../../hooks/useRevealTimeline';
 import { activityLabel, nowLists, yearOf } from './lists';
-import { stepIn } from './phoneMotion';
+import { stepIn } from '../../utils/motion';
 import { Pips, SelectionTop, TopLine } from './SelectionTop';
 
 type ListKey = 'now' | 'next' | 'done';
