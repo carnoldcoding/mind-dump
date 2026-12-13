@@ -52,6 +52,33 @@ describe("the editor's Dossier (spec R2–R5, R12)", () => {
         expect(mocked.saveReview).not.toHaveBeenCalled();
     });
 
+    it("shows the Review's own title as it opens, not a placeholder", async () => {
+        await openEditor();
+        expect(within(dossier()).getByText("NIOH")).toBeTruthy();
+        expect(within(dossier()).queryByText("NEW REVIEW")).toBeNull();
+    });
+
+    it("waits for typing in Title to settle before the title changes", async () => {
+        await openEditor();
+        const title = screen.getByLabelText("Title");
+        fireEvent.focus(title);
+        fireEvent.change(title, { target: { value: "Nioh 2" } });
+        await act(async () => { vi.advanceTimersByTime(300); });
+        expect(within(dossier()).getByText("NIOH")).toBeTruthy();
+        await act(async () => { vi.advanceTimersByTime(400); });
+        expect(within(dossier()).getByText("NIOH 2")).toBeTruthy();
+    });
+
+    it("clears the chip's hint once the chip is pressed", async () => {
+        await openEditor();
+        const chip = within(dossier()).getByRole("button", { name: /gameplay/i });
+        fireEvent.mouseEnter(chip);
+        expect(screen.getByText("Starts the gameplay section.")).toBeTruthy();
+        fireEvent.click(chip);
+        await act(async () => {});
+        expect(screen.queryByText("Starts the gameplay section.")).toBeNull();
+    });
+
     it("opens Critique on the section a chip names, with that section focused", async () => {
         await openEditor();
         fireEvent.click(within(dossier()).getByRole("button", { name: /gameplay/i }));
@@ -93,6 +120,24 @@ describe("no spell check in the editor (spec R13)", () => {
         await act(async () => {});
         const fields = [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-label="Mod"] input, [role="dialog"][aria-label="Mod"] textarea')];
         expect(fields.length).toBe(4);
-        for (const field of fields) expect(field.getAttribute("spellcheck")).toBe("false");
+        for (const field of fields) {
+            expect(field.getAttribute("spellcheck")).toBe("false");
+            expect(field.getAttribute("autocorrect")).toBe("off");
+        }
+    });
+
+    it("turns them off in the Media title fields and the delete confirm", async () => {
+        await openEditor();
+        fireEvent.click(screen.getByRole("tab", { name: /media/i }));
+        await act(async () => {});
+        const media = textFields();
+        expect(media.length).toBeGreaterThanOrEqual(1);
+        fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+        await act(async () => {});
+        const confirm = screen.getByRole("textbox", { name: "Slug to confirm" });
+        for (const field of [...media, confirm]) {
+            expect(field.getAttribute("spellcheck")).toBe("false");
+            expect(field.getAttribute("autocorrect")).toBe("off");
+        }
     });
 });
