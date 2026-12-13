@@ -6,7 +6,7 @@ import { Band, PhoneScreen, PublicBar } from "../phone";
 import { useRevealSignal } from "../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { decode, fade, ripple, wipe } from "../../utils/motion";
-import { useLoopTimeline } from "./useLoopTimeline";
+import { useLoopTimeline } from "../../hooks/useLoopTimeline";
 
 const HEADLINE = "404: NOT FOUND";
 

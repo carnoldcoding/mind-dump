@@ -7,7 +7,7 @@ import { useRef } from "react";
 import gsap from "gsap";
 import { Modal } from "../common/Modal";
 import { Band } from "../phone";
-import { useLoopTimeline } from "../common/useLoopTimeline";
+import { useLoopTimeline } from "../../hooks/useLoopTimeline";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { wipe } from "../../utils/motion";
 import type { Review } from "../../store/reviews";
