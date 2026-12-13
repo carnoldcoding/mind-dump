@@ -4,7 +4,7 @@ import { useParams } from "react-router";
 import PageHeader from "../../components/common/PageHeader";
 import Loader from "../../components/common/Loader";
 import AudioPlayer from "./AudioPlayer";
-import { useStageState } from "../../context/BootSequenceContext";
+import { useStageState } from "../../context/bootSequence";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { cascade, fade, growth, wipe } from "../../utils/motion";
 import { usePanelHeight } from "../../hooks/usePanelHeight";

@@ -1,4 +1,4 @@
-import { createContext, useContext, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import gsap from 'gsap';
 import { useGSAP } from '@gsap/react';
 import { animationsDisabled, getMotionVersion, subscribeMotion } from '../utils/animations';
@@ -9,10 +9,7 @@ import {
   bootNavItems,
   bootTriangles,
 } from '../utils/bootMotion';
-
-export type BootStage = 'lines' | 'triangles' | 'borders' | 'nav' | 'header' | 'done';
-
-const STAGE_ORDER: BootStage[] = ['lines', 'triangles', 'borders', 'nav', 'header', 'done'];
+import { BootSequenceContext, STAGE_ORDER, stageIndex, type BootStage } from './bootSequence';
 
 /**
  * How long each stage holds before boot moves on, in seconds.
@@ -24,15 +21,6 @@ const STAGE_ORDER: BootStage[] = ['lines', 'triangles', 'borders', 'nav', 'heade
  * for why the holds are deliberately not the same numbers as the tweens.
  */
 const STAGE_HOLDS = BOOT_STAGE_HOLDS;
-
-export const stageIndex = (stage: BootStage) => STAGE_ORDER.indexOf(stage);
-
-interface BootSequenceContextType {
-  stage: BootStage;
-  skip: () => void;
-}
-
-const BootSequenceContext = createContext<BootSequenceContextType | undefined>(undefined);
 
 /**
  * The boot sequence's clock.
@@ -137,26 +125,3 @@ export const BootSequenceProvider = ({ children }: { children: ReactNode }) => {
     </BootSequenceContext.Provider>
   );
 };
-
-export const useBootSequence = () => {
-  const context = useContext(BootSequenceContext);
-  if (!context) {
-    throw new Error('useBootSequence must be used within BootSequenceProvider');
-  }
-  return context;
-};
-
-/**
- * Tri-state view of a single stage's lifecycle, relative to the shared boot stage:
- * - active:    stage has reached (or passed) `trigger` — content should be visible
- * - animating: active, but boot isn't finished yet — apply the running CSS animation
- * - settled:   boot is fully done — render the final resting state, no animation
- *   (this also covers skip(), which seeks to the end from any earlier stage)
- */
-export const useStageState = (trigger: BootStage) => {
-  const { stage } = useBootSequence();
-  const settled = stage === 'done';
-  const active = settled || stageIndex(stage) >= stageIndex(trigger);
-  return { active, animating: active && !settled, settled };
-};
-

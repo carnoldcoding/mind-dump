@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useBootSequence, stageIndex } from '../../../context/BootSequenceContext';
+import { useBootSequence, stageIndex } from '../../../context/bootSequence';
 
 interface Geometry {
   diagonalAngleDeg: number;

@@ -4,7 +4,7 @@ import { MemoryRouter, useNavigate } from "react-router";
 import System from "./index";
 
 // The screen System picks is what is under test, not the screens themselves.
-vi.mock("../../context/TrustedDeviceContext", () => ({
+vi.mock("../../context/trustedDevice", () => ({
     useTrustedDevice: () => ({ trusted: true, loading: false }),
 }));
 vi.mock("../../components/common/PageHeader", () => ({ default: () => null }));

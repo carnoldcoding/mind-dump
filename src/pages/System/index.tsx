@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { Navigate } from "react-router-dom";
 import PageHeader from "../../components/common/PageHeader";
 import Desktop from "./Desktop";
-import { useTrustedDevice } from "../../context/TrustedDeviceContext";
+import { useTrustedDevice } from "../../context/trustedDevice";
 import Loader from "../../components/common/Loader";
 import { useIsPhone } from "../../hooks/useIsPhone";
 import gsap from "gsap";

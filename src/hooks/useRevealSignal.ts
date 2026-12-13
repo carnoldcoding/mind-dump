@@ -1,4 +1,4 @@
-import { useStageState, type BootStage } from '../context/BootSequenceContext';
+import { useStageState, type BootStage } from '../context/bootSequence';
 import { useIsPhone } from './useIsPhone';
 
 /** The boot stage at which a page's own surfaces may begin revealing. */

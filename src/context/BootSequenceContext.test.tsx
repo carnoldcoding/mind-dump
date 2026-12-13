@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, render, screen, act, fireEvent } from '@testing-library/react';
 import gsap from 'gsap';
-import { BootSequenceProvider, useBootSequence } from './BootSequenceContext';
+import { BootSequenceProvider } from './BootSequenceContext';
+import { useBootSequence } from './bootSequence';
 import { useRevealSignal } from '../hooks/useRevealSignal';
 import { resetMotionOverride, setMotionOverride } from '../utils/animations';
 

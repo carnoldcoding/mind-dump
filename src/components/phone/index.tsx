@@ -4,7 +4,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router';
 import { navItems } from '../layout/NavItems';
-import { useTrustedDevice } from '../../context/TrustedDeviceContext';
+import { useTrustedDevice } from '../../context/trustedDevice';
 import { useReviews } from '../../store/reviews';
 import { readoutsFor } from '../../utils/readouts';
 import { useSearch } from '../search/useSearch';

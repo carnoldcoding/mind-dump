@@ -1,7 +1,7 @@
 import { useRef } from "react";
 import { Link, useLocation } from "react-router";
 import { navItems } from "./NavItems";
-import { useTrustedDevice } from "../../context/TrustedDeviceContext";
+import { useTrustedDevice } from "../../context/trustedDevice";
 import { useScrollLock } from "../../utils/scrollLock";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { cascade } from "../../utils/motion";

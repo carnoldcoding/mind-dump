@@ -1,7 +1,7 @@
 import { useLocation } from "react-router";
 import { navItems } from "./NavItems";
 import { NavTab } from "./NavTab";
-import { useTrustedDevice } from "../../context/TrustedDeviceContext";
+import { useTrustedDevice } from "../../context/trustedDevice";
 
 // Search is not in this bar. It was a tab that opened rather than went, and
 // every Category shelf now searches itself with a field in its own panel — so
