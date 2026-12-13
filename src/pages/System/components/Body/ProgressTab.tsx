@@ -6,6 +6,8 @@ import { errorText } from "../Finances/errorText";
 import { NumberField } from "./fields";
 import { Frame, ListRow, PaneTitle, Stat, Stats, Stepper } from "./frame";
 import type { BodyView } from "./frame";
+import { BodySplit } from "./PhoneSplit";
+import type { TabProps } from "./PhoneSplit";
 import { BOUND, EYEBROW } from "./frameStyle";
 import { GLYPH, RULE_GLYPH, TREND_GLYPH } from "./glyphs";
 import { Chip, GlyphButton } from "./marks";
@@ -29,6 +31,12 @@ const lb = (n: number | null) => (n == null ? DASH : n.toFixed(1));
 const ProgressTab = (props: ViewProps) => {
     const view = useProgressView(props);
     return <Frame id="progress" label="Progress" {...view} wide />;
+};
+
+/** The same view on a phone, in a Split (spec R43). */
+export const ProgressPhone = ({ tab, onTab, ...props }: ViewProps & TabProps) => {
+    const view = useProgressView(props);
+    return <BodySplit view={view} tab={tab} onTab={onTab} />;
 };
 
 /** Progress's state, writes, list and pane; the desktop and the phone lay it out. */

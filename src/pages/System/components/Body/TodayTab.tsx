@@ -5,6 +5,8 @@ import { errorText } from "../Finances/errorText";
 import { NumberField } from "./fields";
 import { BigNumber, Frame, ListRow, PaneTitle, Stepper } from "./frame";
 import type { BodyView } from "./frame";
+import { BodySplit } from "./PhoneSplit";
+import type { TabProps } from "./PhoneSplit";
 import { BOUND, EYEBROW, FACT } from "./frameStyle";
 import { GLYPH, RULE_GLYPH, setPips } from "./glyphs";
 import { GlyphButton } from "./marks";
@@ -35,6 +37,12 @@ type Cursor = { id: RowId; saved: boolean } | null;
 const TodayTab = (props: ViewProps) => {
     const view = useTodayView(props);
     return <Frame id="today" label="Today" {...view} />;
+};
+
+/** The same view on a phone, in a Split (spec R43). */
+export const TodayPhone = ({ tab, onTab, ...props }: ViewProps & TabProps) => {
+    const view = useTodayView(props);
+    return <BodySplit view={view} tab={tab} onTab={onTab} />;
 };
 
 /** Today's state, writes, list and pane; the desktop and the phone lay it out. */

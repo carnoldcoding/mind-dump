@@ -9,6 +9,8 @@ import { errorText } from "../Finances/errorText";
 import { NumberField, Select, Toggle } from "./fields";
 import { Frame, ListRow, PaneTitle, Stepper } from "./frame";
 import type { BodyView } from "./frame";
+import { BodySplit } from "./PhoneSplit";
+import type { TabProps } from "./PhoneSplit";
 import { BOUND, EYEBROW, rowClass } from "./frameStyle";
 import { GLYPH, RULE_GLYPH } from "./glyphs";
 import { Chip, GlyphButton } from "./marks";
@@ -40,6 +42,12 @@ const unusedId = (movementId: string) => `unused:${movementId}`;
 const PlanTab = (props: ViewProps) => {
     const { chips, ...view } = usePlanView(props);
     return <Frame id="plan" label="Plan" {...view} wide toolbar={<ToolbarRow>{chips}</ToolbarRow>} />;
+};
+
+/** The same view on a phone, in a Split (spec R43). */
+export const PlanPhone = ({ tab, onTab, ...props }: ViewProps & TabProps) => {
+    const view = usePlanView(props);
+    return <BodySplit view={view} tab={tab} onTab={onTab} />;
 };
 
 /** The Plan's state, writes, chips, list and pane; the desktop and the phone lay it out. */
