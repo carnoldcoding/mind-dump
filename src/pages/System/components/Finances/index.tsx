@@ -1,5 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { backend } from "../../../../api/backend";
+import { useMemo, useRef, useState } from "react";
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline";
 import { cascade, wipe } from "../../../../utils/motion";
 import { Panel } from "../../../../components/common/Panel";
@@ -8,14 +7,11 @@ import LogBar from "./LogBar";
 import EnvelopesTab from "./EnvelopesTab";
 import TransactionsTab from "./TransactionsTab";
 import ReportTab from "./ReportTab";
-import EnvelopeModal from "./EnvelopeModal";
-import AssignModal from "./AssignModal";
-import TransactionModal from "./TransactionModal";
-import ScheduleModal from "./ScheduleModal";
-import { useRetained } from "../../../../hooks/useRetained";
+import { FinanceEditors } from "./Editors";
+import { useEditors } from "./useEditors";
+import { useFinanceData } from "./useFinanceData";
 import { todayIso } from "./money";
 import { monthOf, payeeSuggestions, type Month } from "./report";
-import type { Assignment, Envelope, FinanceData, Schedule, Transaction } from "../../../../types/finances";
 
 type ActiveTab = "envelopes" | "transactions" | "report";
 
@@ -24,17 +20,6 @@ const TABS: { id: ActiveTab; label: string }[] = [
     { id: "transactions", label: "Transactions" },
     { id: "report", label: "Report" },
 ];
-
-// Which editor is open, and over what. One at a time: opening a record from
-// an Envelope's history closes the Envelope first, so modals never stack.
-type Editing =
-    | { kind: "envelope"; envelope: Envelope | null }
-    | { kind: "assignment"; assignment: Assignment | null }
-    | { kind: "transaction"; transaction: Transaction | null }
-    | { kind: "schedule"; schedule: Schedule | null }
-    | null;
-
-type EditorKind = NonNullable<Editing>["kind"];
 
 // Zero-based budgeting, as a System app (specs/mind-dump-finances.md). Runs as
 // a tab on the SYSTEM.OS desktop like Body: the Desktop owns the frame chrome
@@ -52,55 +37,17 @@ const FinancesWindow = () => {
     useRevealTimeline(true, (tl) => { wipe(tl, '[data-panel-surface]'); }, scope);
     useRevealTimeline(true, (tl) => { if (panelRef.current) cascade(tl, panelRef.current, 0.15); }, scope);
 
-    const [data, setData] = useState<FinanceData | null>(null);
-    const [loadError, setLoadError] = useState(false);
+    const { data, loadError, refresh } = useFinanceData();
     const [activeTab, setActiveTab] = useState<ActiveTab>("envelopes");
     const [month, setMonth] = useState<Month>(monthOf(todayIso()));
-    const [editing, setEditing] = useState<Editing>(null);
-    // Bumped on each open of that editor, so it remounts with fresh fields
-    // rather than whatever the last record left in them. One counter per
-    // editor: a shared one would remount an editor during its exit.
-    const [editorKeys, setEditorKeys] = useState<Record<EditorKind, number>>(
-        { envelope: 0, assignment: 0, transaction: 0, schedule: 0 }
-    );
-
-    // Each editor stays mounted after it closes and plays its exit over the
-    // record it showed — see useRetained and docs/motion.md.
-    const shownEnvelope = useRetained(editing?.kind === "envelope" ? editing : null);
-    const shownAssignment = useRetained(editing?.kind === "assignment" ? editing : null);
-    const shownTransaction = useRetained(editing?.kind === "transaction" ? editing : null);
-    const shownSchedule = useRetained(editing?.kind === "schedule" ? editing : null);
+    const editors = useEditors();
+    const { open } = editors;
 
     useRevealTimeline(true, (tl) => { if (logRef.current) cascade(tl, logRef.current, 0); }, scope, [data === null]);
     useRevealTimeline(true, (tl) => { if (contentRef.current) cascade(tl, contentRef.current, 0); }, scope, [data === null, activeTab]);
 
-    // Each read also records any Scheduled transactions that have come due
-    // (R26), so the window always opens on today's numbers.
-    const refresh = useCallback(async () => {
-        try {
-            setData(await backend.getFinances(todayIso()));
-            setLoadError(false);
-        } catch {
-            setLoadError(true);
-        }
-    }, []);
-
-    useEffect(() => { refresh(); }, [refresh]);
-
-    const open = (next: NonNullable<Editing>) => {
-        setEditorKeys(keys => ({ ...keys, [next.kind]: keys[next.kind] + 1 }));
-        setEditing(next);
-    };
-    const close = () => setEditing(null);
-
     const payees = useMemo(() => (data ? payeeSuggestions(data.transactions) : []), [data]);
     const activeEnvelopes = useMemo(() => data?.envelopes.filter(e => !e.archived) ?? [], [data]);
-
-    // A picker offers active Envelopes, plus the one a record already names
-    // even if it has since been archived — editing an old Transaction must
-    // not silently move it.
-    const pickable = (keep: (string | null | undefined)[]) =>
-        data ? data.envelopes.filter(e => !e.archived || keep.includes(e._id)) : [];
 
     return (
         <>
@@ -152,52 +99,7 @@ const FinancesWindow = () => {
                 </div>
             </Panel>
 
-            {data && shownEnvelope && (
-                <EnvelopeModal
-                    key={editorKeys.envelope}
-                    open={editing?.kind === "envelope"}
-                    envelope={shownEnvelope.envelope}
-                    data={data}
-                    onClose={close}
-                    onSaved={refresh}
-                    onEditAssignment={a => open({ kind: "assignment", assignment: a })}
-                    onEditTransaction={t => open({ kind: "transaction", transaction: t })}
-                />
-            )}
-            {data && shownAssignment && (
-                <AssignModal
-                    key={editorKeys.assignment}
-                    open={editing?.kind === "assignment"}
-                    assignment={shownAssignment.assignment}
-                    envelopes={pickable([shownAssignment.assignment?.envelopeId, shownAssignment.assignment?.sourceEnvelopeId])}
-                    summary={data.summary}
-                    today={data.today}
-                    onClose={close}
-                    onSaved={refresh}
-                />
-            )}
-            {data && shownTransaction && (
-                <TransactionModal
-                    key={editorKeys.transaction}
-                    open={editing?.kind === "transaction"}
-                    transaction={shownTransaction.transaction}
-                    envelopes={pickable([shownTransaction.transaction?.envelopeId])}
-                    payees={payees}
-                    onClose={close}
-                    onSaved={refresh}
-                />
-            )}
-            {data && shownSchedule && (
-                <ScheduleModal
-                    key={editorKeys.schedule}
-                    open={editing?.kind === "schedule"}
-                    schedule={shownSchedule.schedule}
-                    envelopes={pickable([shownSchedule.schedule?.envelopeId])}
-                    payees={payees}
-                    onClose={close}
-                    onSaved={refresh}
-                />
-            )}
+            <FinanceEditors data={data} editors={editors} payees={payees} onSaved={refresh} />
         </>
     );
 };
