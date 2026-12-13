@@ -3,6 +3,7 @@ import { render, screen, cleanup, act, fireEvent, waitFor } from "@testing-libra
 import { ReviewModal } from "./ReviewModal";
 import { makeReview } from "../../../../test/reviews";
 import { backend } from "../../../../api/backend";
+import type { Review } from "../../../../store/reviews";
 
 vi.mock("../../../../api/backend", () => ({
     backend: {
@@ -25,7 +26,7 @@ const mocked = vi.mocked(backend);
 // typed since the last autosave. The fix routes every close path through the
 // flush, so this asserts the behaviour rather than the wiring — type, close,
 // and the newest value reaches saveReview.
-const openEditor = async (stored?: Record<string, unknown>) => {
+const openEditor = async (stored?: Review) => {
     mocked.getCreators.mockResolvedValue([]);
     mocked.getReviews.mockResolvedValue(stored ? [stored] : []);
     mocked.getAudioTracks.mockResolvedValue([]);

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { useStageState } from '../../../context/BootSequenceContext';
+import { useStageState } from '../../../context/bootSequence';
 
 const COLS = 20;
 const ROWS = 12;

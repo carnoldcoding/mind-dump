@@ -4,7 +4,7 @@ import { RouterProvider, createMemoryRouter, useLocation } from "react-router";
 import Layout from "../layout/Layout";
 import Now from "../../pages/Now";
 import { backend } from "../../api/backend";
-import { resetReviewsStore } from "../../store/reviews";
+import { resetReviewsStore, type Review } from "../../store/reviews";
 import { resetSearchHistoryState } from "./useSearch";
 import { TrustedDeviceProvider } from "../../context/TrustedDeviceContext";
 import { PhoneScreen, PublicBar } from "../phone";
@@ -270,7 +270,7 @@ describe("results", () => {
     // "have I already added that?" with a confident no before the collection
     // has arrived is the wrong answer (story 16).
     it("does not claim nothing matches while the collection is still loading", async () => {
-        let release: (value: unknown[]) => void = () => {};
+        let release: (value: Review[]) => void = () => {};
         mocked.getReviews.mockReturnValue(new Promise(resolve => { release = resolve; }));
 
         await renderApp();
@@ -466,6 +466,20 @@ describe("on a phone", () => {
 
         expect(promptIsOpen()).toBe(true);
         expect(url()).toBe("/games?search");
+    });
+
+    // iOS Safari raises the keyboard only for a focus made inside the tap
+    // itself. The field mounts later, so the tap focuses a text input at once
+    // and the field takes the focus over when it attaches.
+    it("puts focus in a text input inside the tap, then in the field", async () => {
+        await renderPhone(["/games"]);
+        // A bare dispatch, not fireEvent: testing-library wraps fireEvent in
+        // act, which renders before it returns. A real tap does not wait for
+        // React, so what holds focus when the handler returns is what counts.
+        screen.getByRole("button", { name: "Search" }).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(document.activeElement?.tagName).toBe("INPUT");
+        await act(async () => {});
+        expect(document.activeElement).toBe(screen.getByLabelText("Search Reviews"));
     });
 
     it("returns to the page it opened from when ✕ is pressed", async () => {

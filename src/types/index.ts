@@ -6,7 +6,7 @@ export type GamePost = {
     title: string,
     description: string,
     slug: string,
-    rating: Number,
+    rating: number,
     review: {
         story: string | null;
         gameplay: string | null;
@@ -26,7 +26,7 @@ export type CinemaPost = {
     title: string,
     description: string,
     slug: string,
-    rating: Number,
+    rating: number,
     review: {
         story: string | null;
         cinematography: string | null;
@@ -45,7 +45,7 @@ export type BookPost = {
     title: string,
     description: string,
     slug: string,
-    rating: Number,
+    rating: number,
     review: {
         story: string | null;
         world: string | null;
@@ -57,6 +57,9 @@ export type BookPost = {
     release_date: string,
     image_path: string
 }
+
+/** A stored image filed under a Review, such as a screenshot. */
+export type Screenshot = { _id: string; url: string; title?: string };
 
 export type AudioTrack = {
     _id: string;

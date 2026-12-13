@@ -1,5 +1,5 @@
 interface ButtonProps{
-    handleClick: any,
+    handleClick?: () => void,
     label: string,
     type: string
 }

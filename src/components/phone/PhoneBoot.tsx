@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useLocation } from 'react-router';
-import { useStageState } from '../../context/BootSequenceContext';
+import { useStageState } from '../../context/bootSequence';
 import { useRevealTimeline } from '../../hooks/useRevealTimeline';
 import { decode, fade } from '../../utils/motion';
 import { bootName } from './bootName';

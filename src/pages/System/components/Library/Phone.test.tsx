@@ -52,6 +52,14 @@ describe("the phone Library's search and capture rows (R41)", () => {
         expect(card("Outer Wilds")).not.toBeNull();
     });
 
+    it("puts the search field in focus inside the tap, so iOS raises the keyboard", async () => {
+        await setup();
+        // A bare dispatch: fireEvent renders inside act before it returns, and
+        // a real tap does not wait for React.
+        searchKey().dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(document.activeElement).toBe(field());
+    });
+
     it("opening capture closes search and stops its text narrowing the shelf", async () => {
         await setup();
         fireEvent.click(searchKey());
