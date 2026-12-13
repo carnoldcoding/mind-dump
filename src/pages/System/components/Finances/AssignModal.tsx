@@ -84,8 +84,21 @@ const AssignModal = ({ open, assignment, initialTo, envelopes, summary, today, o
         return <EndCard testId={testId} envelope={envelope} balance={preview.balance} needed={preview.needed} />;
     };
 
+    const actions = (
+        <>
+            <ErrorLine error={error} />
+            <div className="flex justify-between gap-2 pt-1">
+                {assignment ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
+                <div className="flex gap-2">
+                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
+                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
+                </div>
+            </div>
+        </>
+    );
+
     return (
-        <EditorModal open={open} title={assignment ? "Edit Assignment" : "Assign / Move"} onClose={onClose}>
+        <EditorModal open={open} title={assignment ? "Edit Assignment" : "Assign / Move"} onClose={onClose} actions={actions}>
             <EnvelopeSelect
                 label="From"
                 envelopes={envelopes.filter(e => e._id !== to)}
@@ -106,16 +119,6 @@ const AssignModal = ({ open, assignment, initialTo, envelopes, summary, today, o
             {card(to, "card-to")}
             <MoneyField label="Amount $" value={amount} onChange={setAmount} />
             <DateField label="Date" value={date} onChange={setDate} />
-
-            <ErrorLine error={error} />
-
-            <div className="flex justify-between gap-2 pt-1">
-                {assignment ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
-                <div className="flex gap-2">
-                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
-                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
-                </div>
-            </div>
         </EditorModal>
     );
 };
