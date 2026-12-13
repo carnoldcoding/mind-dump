@@ -1,7 +1,12 @@
 ---
 status: accepted
 amended: 2026-08-02
+superseded-in-part-by: 0014
 ---
+
+> **Superseded in part by [ADR-0014](./0014-library-holds-the-whole-lifecycle.md) (2026-12-13).**
+> The System split below, Backlog and Reviews as two windows, is replaced by one Library app.
+> Membership derived from Status still holds.
 
 # The Backlog is everything unfinished, and it splits System in two
 

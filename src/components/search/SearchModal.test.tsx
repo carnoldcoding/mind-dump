@@ -7,12 +7,18 @@ import { backend } from "../../api/backend";
 import { resetReviewsStore } from "../../store/reviews";
 import { resetSearchHistoryState } from "./useSearch";
 import { TrustedDeviceProvider } from "../../context/TrustedDeviceContext";
+import { PhoneScreen, PublicBar } from "../phone";
 
 vi.mock("../../api/backend", () => ({
     backend: { getReviews: vi.fn(), probeTrustedDevice: vi.fn() },
 }));
 
 const mocked = vi.mocked(backend);
+
+// Every case boots the whole shell. On a loaded machine the first one passed
+// 5 s, and a timed-out case left its act() running, which failed every case
+// after it. The same happened on the base commit.
+vi.setConfig({ testTimeout: 30000 });
 
 const review = (title: string, over: Record<string, unknown> = {}) => ({
     _id: `id-${title}`,
@@ -408,5 +414,113 @@ describe("the footer readouts", () => {
         await renderApp(["/games"]);
 
         expect(screen.getByText("In Progress")).toBeDefined();
+    });
+});
+
+// Spec R36, D7: on a phone Search is a whole screen, opened from the ⌕ in a
+// public bar. It is the same Search, so it closes to the page it opened from.
+describe("on a phone", () => {
+    // A public screen as the phone draws it: its bar, then its content.
+    const PhonePage = ({ name }: { name: string }) => (
+        <PhoneScreen>
+            <PublicBar title={name} />
+            <p>{name} page</p>
+        </PhoneScreen>
+    );
+
+    const renderPhone = async (initialEntries: string[]) => {
+        const router = createMemoryRouter(
+            [{
+                path: "/",
+                element: <Shell />,
+                children: [
+                    { index: true, element: <PhonePage name="current" /> },
+                    { path: ":category", element: <PhonePage name="games" /> },
+                    { path: ":category/:slug", element: <div>review detail</div> },
+                ],
+            }],
+            { initialEntries },
+        );
+        render(
+            <TrustedDeviceProvider>
+                <RouterProvider router={router} />
+            </TrustedDeviceProvider>,
+        );
+        await flushBoot();
+        return { router };
+    };
+
+    const pressSearchKey = async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Search" }));
+        await act(async () => {});
+    };
+
+    beforeEach(() => { window.innerWidth = 390; });
+    afterEach(() => { window.innerWidth = 1280; });
+
+    it("opens from the ⌕ in the bar", async () => {
+        await renderPhone(["/games"]);
+        expect(promptIsOpen()).toBe(false);
+
+        await pressSearchKey();
+
+        expect(promptIsOpen()).toBe(true);
+        expect(url()).toBe("/games?search");
+    });
+
+    it("returns to the page it opened from when ✕ is pressed", async () => {
+        const { router } = await renderPhone(["/", "/games"]);
+        await pressSearchKey();
+
+        fireEvent.click(screen.getByLabelText("Close search"));
+        await act(async () => {});
+
+        expect(promptIsOpen()).toBe(false);
+        expect(url()).toBe("/games");
+        expect(screen.getByText("games page")).toBeDefined();
+
+        // No Search entry is left behind: back leaves the page it opened from.
+        await act(async () => { router.navigate(-1); });
+        expect(url()).toBe("/");
+    });
+
+    it("returns to the page it opened from when the browser goes back", async () => {
+        const { router } = await renderPhone(["/", "/games"]);
+        await pressSearchKey();
+
+        await act(async () => { router.navigate(-1); });
+
+        expect(promptIsOpen()).toBe(false);
+        expect(url()).toBe("/games");
+    });
+
+    it("asks for a title before anything is typed", async () => {
+        await renderPhone(["/games"]);
+        await pressSearchKey();
+
+        expect(screen.getByText("Type a title.")).toBeDefined();
+        expect(screen.queryByRole("listbox", { name: "Search results" })).toBeNull();
+    });
+
+    it("finds every Status, grouped under its Category", async () => {
+        await renderPhone(["/games"]);
+        await pressSearchKey();
+        await type("n");
+
+        const games = within(results()).getByRole("group", { name: "GAMES" });
+        expect(within(games).getByText("Nioh 3").closest("button")!.textContent).toContain("QUEUED");
+        expect(within(within(results()).getByRole("group", { name: "CINEMA" })).getByText("Inception").closest("button")!.textContent).toContain("IN PROGRESS");
+    });
+
+    it("opens a result when it is tapped", async () => {
+        await renderPhone(["/games"]);
+        await pressSearchKey();
+        await type("hobbit");
+
+        fireEvent.click(within(results()).getByText("The Hobbit"));
+        await act(async () => {});
+
+        expect(url()).toBe("/books/the-hobbit");
+        expect(promptIsOpen()).toBe(false);
     });
 });

@@ -1,6 +1,11 @@
 import PageHeader from "./PageHeader"
+import { useIsPhone } from "../../hooks/useIsPhone"
+import { UnderConstructionPhone } from "./UnderConstructionPhone"
 
 export const UnderConstruction = ({ message = "Missing Package" }) => {
+    // A phone draws its own screen (spec R37, D2).
+    const phone = useIsPhone();
+    if (phone) return <UnderConstructionPhone message={message} />;
     return (
         <>
         <PageHeader name="404: NOT FOUND"/>

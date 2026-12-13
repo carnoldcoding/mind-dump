@@ -1,20 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { backend } from "../../../../api/backend";
+import { useRef, useState } from "react";
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline";
 import { cascade, wipe } from "../../../../utils/motion";
 import { Panel } from "../../../../components/common/Panel";
 import { TabStrip } from "../../../../components/common/TabStrip";
-import { todayIso } from "../Finances/money";
 import TodayTab from "./TodayTab";
-import type { Ready } from "./TodayTab";
 import PlanTab from "./PlanTab";
 import ProgressTab from "./ProgressTab";
-import type { BodyData } from "../../../../types/body";
-
-// A local run can pin the date, to look at a training day on a rest day:
-// VITE_BODY_TODAY=2026-11-16 in .env.local. Only the dev server reads it: a
-// build ignores it, and so does a test run, which also loads .env.local.
-const bodyToday = (): string => (import.meta.env.MODE === "development" && import.meta.env.VITE_BODY_TODAY) || todayIso();
+import { useBodyData, waitingText } from "./useBody";
 
 type ActiveTab = "today" | "plan" | "progress";
 
@@ -40,25 +32,10 @@ const BodyWindow = () => {
     useRevealTimeline(true, (tl) => { wipe(tl, '[data-panel-surface]'); }, scope);
     useRevealTimeline(true, (tl) => { if (panelRef.current) cascade(tl, panelRef.current, 0.15); }, scope);
 
-    const [data, setData] = useState<BodyData | null>(null);
-    const [loadError, setLoadError] = useState(false);
+    const { data, loadError, ready, refresh } = useBodyData();
     const [activeTab, setActiveTab] = useState<ActiveTab>("today");
 
     useRevealTimeline(true, (tl) => { if (contentRef.current) cascade(tl, contentRef.current, 0); }, scope, [data === null, activeTab]);
-
-    // The browser's date decides which day it is; the server runs in UTC.
-    const refresh = useCallback(async () => {
-        try {
-            setData(await backend.getBody(bodyToday()));
-            setLoadError(false);
-        } catch {
-            setLoadError(true);
-        }
-    }, []);
-
-    useEffect(() => { refresh(); }, [refresh]);
-
-    const ready = data && data.plan && data.summary ? (data as Ready) : null;
 
     return (
         <Panel
@@ -74,11 +51,7 @@ const BodyWindow = () => {
                     {ready === null ? (
                         <div className="h-64 bg-nier-100-lighter border border-nier-150 flex items-center justify-center px-4 text-center">
                             <span className="text-nier-text-dark/40 text-label uppercase tracking-widest">
-                                {loadError
-                                    ? "Couldn't reach the body API."
-                                    : data === null
-                                        ? "Loading…"
-                                        : "No Plan yet. Run the Body seed in the backend."}
+                                {waitingText(data, loadError)}
                             </span>
                         </div>
                     ) : (

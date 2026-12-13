@@ -8,6 +8,7 @@
 // look like the best-paid month on record.
 
 import type { Transaction } from "../../../../types/finances";
+import { formatCents } from "./money";
 
 /** `YYYY-MM` */
 export type Month = string;
@@ -49,6 +50,19 @@ export function monthTotals(transactions: Transaction[], month: Month): MonthTot
     const spending = sum(these.filter(isSpending));
     const net = income - spending;
     return { income, spending, net, savingsRate: income > 0 ? net / income : null };
+}
+
+export type SummaryTile = { label: string; value: string; negative?: boolean };
+
+/** The month in four figures, as the Report's summary tiles show them. */
+export function summaryTiles(transactions: Transaction[], month: Month): SummaryTile[] {
+    const t = monthTotals(transactions, month);
+    return [
+        { label: "Income", value: formatCents(t.income) },
+        { label: "Spending", value: formatCents(t.spending) },
+        { label: "Net", value: formatCents(t.net), negative: t.net < 0 },
+        { label: "Savings rate", value: t.savingsRate == null ? "—" : `${Math.round(t.savingsRate * 100)}%`, negative: (t.savingsRate ?? 0) < 0 },
+    ];
 }
 
 export function monthlySeries(transactions: Transaction[], endMonth: Month, count = 12) {

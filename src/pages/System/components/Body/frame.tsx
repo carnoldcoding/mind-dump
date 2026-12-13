@@ -6,6 +6,7 @@ import { GlyphButton } from "./marks";
 import { EYEBROW, rowClass } from "./frameStyle";
 import { stepped } from "./session";
 import { finePointer } from "./today";
+import { usePhoneSize } from "./size";
 
 // The one structure the three Body views are drawn in (docs/chrome.md, "List
 // and pane"): a header band, a list that only selects, a pane that holds the
@@ -17,13 +18,15 @@ import { finePointer } from "./today";
  * (`<id>-list`, `<id>-pane`, `<id>-hint`). `selected` is the id of the selected
  * row; when it changes, that row is scrolled into sight.
  */
-export const Frame = ({ id, label, title, aside, toolbar, list, pane, paneKey, hint, error, selected, wide = false }: {
-    id: string;
-    label: string;
+/**
+ * What a Body view shows, apart from how it is laid out. The desktop draws it
+ * in a Frame; the phone draws it in a Split (spec R43).
+ */
+export type BodyView = {
     title: string;
     aside?: string;
-    /** View controls, under the header band. */
-    toolbar?: ReactNode;
+    /** The chips that choose a list, if the view has them. */
+    chips?: ReactNode;
     list: ReactNode;
     pane: ReactNode;
     /** Remounts the pane, so its fields start fresh for another row. */
@@ -32,6 +35,13 @@ export const Frame = ({ id, label, title, aside, toolbar, list, pane, paneKey, h
     /** Shown in the hint bar, in place of the hint. */
     error?: string;
     selected: string | null;
+};
+
+export const Frame = ({ id, label, title, aside, toolbar, list, pane, paneKey, hint, error, selected, wide = false }: Omit<BodyView, "chips"> & {
+    id: string;
+    label: string;
+    /** View controls, under the header band. */
+    toolbar?: ReactNode;
     /** The pane is what the view is for (analytics, an editor): on a phone it gets the larger part. */
     wide?: boolean;
 }) => {
@@ -101,33 +111,40 @@ export const ListRow = ({ id, name, label, glyph, value, valueLabel, mid, paired
     selected: boolean;
     onSelect: (id: string) => void;
     testId?: string;
-}) => (
-    <button
-        type="button"
-        data-testid={testId ?? `row-${id}`}
-        data-selected={selected}
-        aria-current={selected ? "true" : undefined}
-        aria-label={label}
-        title={label}
-        onClick={() => onSelect(id)}
-        className={rowClass(selected, paired)}
-    >
-        <span aria-hidden data-testid="mark" className="w-6 shrink-0 text-center text-body leading-none">{selected ? GLYPH.next : glyph}</span>
-        <span className="flex-1 min-w-0 text-body truncate">{name}</span>
-        {mid}
-        {value !== undefined && (
-            <span data-testid="state" aria-label={valueLabel} className="min-w-14 shrink-0 text-right text-label tracking-widest tabular-nums">{value}</span>
-        )}
-    </button>
-);
+}) => {
+    const phone = usePhoneSize();
+    return (
+        <button
+            type="button"
+            data-testid={testId ?? `row-${id}`}
+            data-selected={selected}
+            aria-current={selected ? "true" : undefined}
+            aria-label={label}
+            title={label}
+            onClick={() => onSelect(id)}
+            className={rowClass(selected, paired, phone)}
+        >
+            <span aria-hidden data-testid="mark" className="w-6 shrink-0 text-center text-body leading-none">{selected ? GLYPH.next : glyph}</span>
+            <span className={`flex-1 min-w-0 text-body truncate${phone ? " uppercase tracking-wide" : ""}`}>{name}</span>
+            {mid}
+            {value !== undefined && (
+                <span data-testid="state" aria-label={valueLabel} className="min-w-14 shrink-0 text-right text-label tracking-widest tabular-nums">{value}</span>
+            )}
+        </button>
+    );
+};
 
 /** The first line of a pane: what is selected, and a short fact about it. */
-export const PaneTitle = ({ name, at }: { name: string; at?: string }) => (
-    <div className="flex items-baseline justify-between gap-3">
-        <h3 data-testid="pane-title" className="text-heading uppercase tracking-widest text-nier-text-dark truncate">{name}</h3>
-        {at && <span data-testid="pane-at" className={`${EYEBROW} shrink-0`}>{at}</span>}
-    </div>
-);
+export const PaneTitle = ({ name, at }: { name: string; at?: string }) => {
+    // On a phone the pane is the top of the screen, so its title is the larger one and may wrap.
+    const phone = usePhoneSize();
+    return (
+        <div className="flex items-baseline justify-between gap-3">
+            <h3 data-testid="pane-title" className={phone ? "text-title uppercase leading-tight text-nier-text-dark" : "text-heading uppercase tracking-widest text-nier-text-dark truncate"}>{name}</h3>
+            {at && <span data-testid="pane-at" className={`${EYEBROW} shrink-0`}>{at}</span>}
+        </div>
+    );
+};
 
 /**
  * The one large number of a pane. It is a field, so it can be typed into, but
@@ -142,18 +159,23 @@ export const BigNumber = ({ label, value, onChange, decimal = false, placeholder
     placeholder?: string;
     wide?: boolean;
     focus?: boolean;
-}) => (
-    <input
-        type="text"
-        inputMode={decimal ? "decimal" : "numeric"}
-        aria-label={label}
-        autoFocus={focus && finePointer()}
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-        className={`${wide ? "w-40" : "w-16 md:w-24"} h-12 min-w-0 bg-transparent text-center text-display tabular-nums text-nier-text-dark placeholder:text-nier-text-dark/25 border-b border-nier-dark focus:outline-none focus:border-b-2`}
-    />
-);
+}) => {
+    // On a phone: the display-size field of spec R43, as tall as the squares beside it.
+    const phone = usePhoneSize();
+    const size = phone ? `${wide ? "w-36" : "w-20"} h-14 border-b-2` : `${wide ? "w-40" : "w-16 md:w-24"} h-12 border-b`;
+    return (
+        <input
+            type="text"
+            inputMode={decimal ? "decimal" : "numeric"}
+            aria-label={label}
+            autoFocus={focus && finePointer()}
+            value={value}
+            onChange={e => onChange(e.target.value)}
+            placeholder={placeholder}
+            className={`${size} min-w-0 bg-transparent text-center text-display tabular-nums text-nier-text-dark placeholder:text-nier-text-dark/25 border-nier-dark focus:outline-none focus:border-b-2`}
+        />
+    );
+};
 
 /**
  * A number with − and + beside it: for a value that most often changes by a

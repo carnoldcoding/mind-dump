@@ -28,7 +28,7 @@ All routes render inside `Layout`:
 - `/` — Now (what's in progress, what's queued next, what was finished most recently)
 - `/:category` — Review (category browse/filter page for `games`/`cinema`/`books`)
 - `/:category/:slug` — ReviewDetail (single Review, full write-up)
-- `/system` — System (password-gated admin dashboard)
+- `/system` — System (tailnet-gated admin dashboard). On a phone, `?app=library|body|mind|finances` names the open app, so the back key returns to System home; the desktop ignores it
 - `/journal` — placeholder (`UnderConstruction`), not linked from primary nav yet
 
 ## Access (`src/context/TrustedDeviceContext.tsx`)
@@ -48,16 +48,16 @@ The API is a separate repo (`mind-dump-backend`, Express) — not covered by thi
 
 ## Known data-model drift
 
-`src/types/index.ts` (`GamePost`/`CinemaPost`/`BookPost`) doesn't match what the app actually reads/writes at runtime — e.g. `status`, `creator`, and `imagePath` (vs. `image_path`) are used in `ReviewPanel`/`ReviewModal` but aren't in the shared types. Treat the types file as incomplete, not authoritative, until it's reconciled.
+`src/types/index.ts` (`GamePost`/`CinemaPost`/`BookPost`) doesn't match what the app actually reads/writes at runtime — e.g. `status`, `creator`, and `imagePath` (vs. `image_path`) are used in `ReviewEditor`/`ReviewModal` but aren't in the shared types. Treat the types file as incomplete, not authoritative, until it's reconciled.
 
-Dates were the exception and no longer are: both `date_completed` and `release_date` are canonical ISO (`YYYY-MM-DD`) as of issue #18, migrated in place. Anything reading a date written before then should still go through `toIsoDate` from `src/pages/System/components/ReviewPanel/migration.ts` rather than growing a second conversion, but nothing in the collection needs it today. The editor's Release Date control is a native `<input type="date">`, which only understands ISO — it used to render blank for US-format dates and clear them on the next save.
+Dates were the exception and no longer are: both `date_completed` and `release_date` are canonical ISO (`YYYY-MM-DD`) as of issue #18, migrated in place. Anything reading a date written before then should still go through `toIsoDate` from `src/pages/System/components/ReviewEditor/migration.ts` rather than growing a second conversion, but nothing in the collection needs it today. The editor's Release Date control is a native `<input type="date">`, which only understands ISO — it used to render blank for US-format dates and clear them on the next save.
 
 ## Directory conventions
 
 - `src/pages/<PageName>/index.tsx` — one folder per route, with page-specific components in a nested `components/` folder
 - `src/components/common/` — generic form/UI primitives (TextField, Button, SelectField, etc.), used across pages. Nothing domain-shaped lives here
 - `src/components/layout/` — site chrome (Navigation, Layout, background animations)
-- `src/pages/System/components/` — one folder per System window, mounted by the registry in `Desktop.tsx`: `Backlog/` (capture, grooming, Status transitions), `ReviewPanel/` + `ReviewsWindow.tsx` (finished work — critique, rating, media), `Body/`. The lifecycle boundary between the first two is [ADR-0004](./adr/0004-backlog-as-unfinished-work.md)
+- `src/pages/System/components/` — one folder per System app, mounted by the registry in `Desktop.tsx` on a desktop and by `pages/System/index.tsx` on a phone: `Library/` (every Review: capture, facets, sorts, the stage moves; [ADR-0014](./adr/0014-library-holds-the-whole-lifecycle.md)), `ReviewEditor/` (the one editor, `ReviewModal`, that Library opens), `Body/`, `Mind/`, `Finances/`. Each app has a `Phone.tsx` (its phone screen) and a `statusLine.ts` (its line on System home). `src/components/phone/` holds the phone rule's parts (see `docs/chrome.md`, "Phone").
 - `src/components/review/` — how a Review is drawn. `ReviewCard` is the single card used by every surface that shows Reviews; it takes a Review and the one caption that surface wants, and nothing else. A feature folder rather than a `common/` primitive because it knows the domain: it reads Review fields and links to a Review's own address
 - `src/components/search/` — the Search modal and the hook holding its open state. A feature folder rather than a `common/` primitive: Search is one thing with one home, and its hook is meaningless away from it. `Layout` mounts the modal; the nav renders a tab that opens it. The hook is called from both, so its "did we push the history entry" flag is module-level — per-component refs meant the closer never knew the opener had pushed ([ADR-0003](./adr/0003-search-as-modal-now-as-front-page.md))
 - `src/types/index.ts` — shared TypeScript types (see drift note above)

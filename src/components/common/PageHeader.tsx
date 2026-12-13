@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useRevealSignal } from "../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { decode, fade } from "../../utils/motion";
+import { useIsPhone } from "../../hooks/useIsPhone";
 
 /**
  * The page's own title, drawn twice: the text, and the offset shadow it casts.
@@ -31,6 +32,11 @@ const PageHeader = ({ name }: { name: string }) => {
             if (title && shadow) shadow.textContent = title.textContent;
         });
     }, scope, [name]);
+
+    // A phone shows where you are in its bar; the page name decodes once,
+    // during boot (spec D16).
+    const phone = useIsPhone();
+    if (phone) return null;
 
     return (
         <div ref={scope} className="relative mb-2 lg:mb-0">
