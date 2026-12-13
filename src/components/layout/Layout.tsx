@@ -7,6 +7,7 @@ import CornerLines from './BootSequence/CornerLines';
 import TriangleGrid from './BootSequence/TriangleGrid';
 import BottomBar from './BootSequence/BottomBar';
 import { BootSequenceProvider, useStageState } from '../../context/BootSequenceContext';
+import { PhoneBoot } from '../phone/PhoneBoot';
 import { SearchModal } from '../search/SearchModal';
 import { useMotionDevChords } from '../../hooks/useMotionDevChords';
 import type { BreakpointType } from '../../types';
@@ -41,7 +42,11 @@ const LayoutContent = () => {
   // Page content (the actual games/reviews/etc. panel) waits for the same
   // stage the header decode waits for, so the body doesn't render ahead of
   // the background/nav construction finishing.
-  const { active: contentReady } = useStageState('header');
+  const { active: headerReady } = useStageState('header');
+  const { settled: bootDone } = useStageState('done');
+  const phone = breakpoint === 'mobile';
+  // A phone shows the page at 'done': the header stage is the page name alone.
+  const contentReady = phone ? bootDone : headerReady;
 
   // The nav band is genuinely `position: fixed` (see NavigationMobile /
   // Navigation), so it overlays the top of the scroll area and main must
@@ -101,18 +106,21 @@ const LayoutContent = () => {
 
   return (
       <div id="nier-grid">
-        <TriangleGrid />
-        <CornerLines />
+        {/* On a phone the triangles and corner lines are boot only, and the
+            footer band's readouts live in the menu (spec R29). */}
+        {(!phone || !bootDone) && <TriangleGrid />}
+        {(!phone || !bootDone) && <CornerLines />}
         {breakpoint === 'desktop' &&
           <BackgroundAnimations />
           }
-        <BottomBar />
+        {!phone && <BottomBar />}
+        {phone && !bootDone && <PhoneBoot />}
           {/* dvh, not vh: on iOS Safari 100vh is the viewport with the
               toolbars retracted, so vh here left the document taller than
               what's actually visible even with nothing to scroll to. */}
           <div id="app-scroll" ref={scrollRef}>
 
-            { breakpoint != 'desktop' ?
+            { phone ? null : breakpoint != 'desktop' ?
             <NavigationMobile
               isOpen={isSidebarOpen}
               onClose={toggleSidebar}
@@ -125,9 +133,11 @@ const LayoutContent = () => {
                   just under the dotted strip at either breakpoint. Inline rather
                   than a utility because the value is measured, not a fixed step —
                   the mirror of .nier-page-bottom reserving the fixed footer. */}
+              {/* A phone page brings its own bar and fills the screen, so main
+                  reserves nothing for a nav band or a footer. */}
               <main
-                  style={{ paddingTop: navHeight ? navHeight + 8 : undefined }}
-                  className={`max-w-7xl mx-auto px-2 nier-page-bottom ${!contentReady ? 'invisible' : ''}`}
+                  style={{ paddingTop: !phone && navHeight ? navHeight + 8 : undefined }}
+                  className={`${phone ? '' : 'max-w-7xl mx-auto px-2 nier-page-bottom'} ${!contentReady ? 'invisible' : ''}`}
               >
                   <Outlet />
               </main>

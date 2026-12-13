@@ -1,4 +1,5 @@
 import { useStageState, type BootStage } from '../context/BootSequenceContext';
+import { useIsPhone } from './useIsPhone';
 
 /** The boot stage at which a page's own surfaces may begin revealing. */
 export const REVEAL_STAGE: BootStage = 'header';
@@ -15,4 +16,9 @@ export const REVEAL_STAGE: BootStage = 'header';
  * its Provider and the two hooks that read it; a hook is what this is, and
  * `src/hooks` is where the rest of them are.
  */
-export const useRevealSignal = (): boolean => useStageState(REVEAL_STAGE).active;
+export const useRevealSignal = (): boolean => {
+  // On a phone, boot spends the header stage on the page name alone (spec
+  // D16), and the page shows at 'done', so its entrances wait for that.
+  const phone = useIsPhone();
+  return useStageState(phone ? 'done' : REVEAL_STAGE).active;
+};

@@ -1,6 +1,6 @@
 // One definition of "when I finished this", so every surface that orders by
 // it agrees. `date_completed` is canonical and ISO — see issue #18 and the
-// migration in src/pages/System/components/ReviewPanel/migration.ts.
+// migration in src/pages/System/components/ReviewEditor/migration.ts.
 
 type HasCompletionDate = { date_completed?: string };
 

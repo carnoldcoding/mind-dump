@@ -1,142 +1,25 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import {
-    forceSimulation, forceManyBody, forceLink, forceCenter, forceCollide, forceX, forceY,
-    type Simulation,
-} from "d3-force";
+import { useRef, useState } from "react";
 import type { MindQuest } from "../../../../../types/mind";
-import { animationsDisabled } from "../../../../../utils/animations";
+import { isDue } from "../model";
+import { Legend, NodeMarks } from "./graph";
+import { NODE_R, stateOf, useElementSize, useForceLayout, useGraphModel, type SimNode } from "./layout";
 import NodeDetail from "./NodeDetail";
 
 // The Map's Graph lens (spec §8): an Obsidian-style force-directed canvas of the
 // quest wikilink graph. d3-force computes positions; we render SVG in the app's
 // chrome tokens and hand-roll pan / zoom / node-drag. Read-only.
 
-type SimNode = MindQuest & { x?: number; y?: number; fx?: number | null; fy?: number | null };
-type SimLink = { source: SimNode; target: SimNode };
-type QState = "prestiged" | "mastered" | "progress" | "seed";
-
-// A quest's state, as one label used for both the node fill and the detail card.
-function stateOf(q: MindQuest): QState {
-    if (q.prestiged) return "prestiged";
-    if (q.mastered) return "mastered";
-    if (q.started) return "progress";
-    return "seed";
-}
-const isDue = (q: MindQuest) =>
-    q.mastered && !q.prestiged && !!q.nextRecallDue && new Date(q.nextRecallDue) <= new Date();
-
-const NODE_R = 9;
-
-// The circle(s) that draw one node, centered on (0,0). Used both on the canvas
-// and in the legend, so the key is literally a picture of each node type and the
-// two can never drift apart.
-const NodeMarks = ({ state, due, r = NODE_R }: { state: QState; due?: boolean; r?: number }) => {
-    const fill = state === "mastered" || state === "prestiged" ? "var(--color-nier-dark)" : "var(--color-nier-100)";
-    return (
-        <>
-            {due && <circle r={r + 3} fill="none" stroke="var(--color-nier-dark)" strokeWidth={0.8} strokeDasharray="2 2" />}
-            {state === "prestiged" && <circle r={r + 2.5} fill="none" stroke="var(--color-nier-dark)" strokeWidth={1} />}
-            <circle r={r} fill={fill} stroke="var(--color-nier-dark)" strokeWidth={state === "seed" ? 0.8 : 1.4} strokeOpacity={state === "seed" ? 0.4 : 1} />
-            {state === "progress" && <circle r={r * 0.29} fill="var(--color-nier-dark)" />}
-        </>
-    );
-};
-
-// The legend rows — each renders a real swatch via NodeMarks. "Due" is a
-// mastered node with the dashed ring, since only mastered quests come due.
-const LEGEND: { state: QState; due?: boolean; label: string }[] = [
-    { state: "seed", label: "seed" },
-    { state: "progress", label: "in progress" },
-    { state: "mastered", label: "mastered" },
-    { state: "prestiged", label: "prestiged" },
-    { state: "mastered", due: true, label: "recall due" },
-];
-
 const MapGraph = ({ quests }: { quests: MindQuest[] }) => {
     const wrapRef = useRef<HTMLDivElement>(null);
-    const simRef = useRef<Simulation<SimNode, SimLink> | null>(null);
-    const [size, setSize] = useState({ w: 0, h: 0 });
-    const [, setTick] = useState(0);              // re-render on each simulation tick
     const [view, setView] = useState({ x: 0, y: 0, k: 1 });
     const [hover, setHover] = useState<string | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
     // Live pointer interaction state, kept in a ref so handlers don't re-bind.
     const drag = useRef<{ mode: "pan" | "node" | null; node?: SimNode; startX: number; startY: number; vx: number; vy: number }>({ mode: null, startX: 0, startY: 0, vx: 0, vy: 0 });
 
-    // Nodes + links, rebuilt when the quest set changes. Links are stored as bare
-    // target slugs; resolve each to a node (first slug match) and skip the rest.
-    // Reciprocal links collapse to one undirected edge.
-    const { nodes, links } = useMemo(() => {
-        const nodes: SimNode[] = quests.map(q => ({ ...q }));
-        const bySlug = new Map(nodes.map(n => [n.slug, n]));
-        const seen = new Set<string>();
-        const links: SimLink[] = [];
-        for (const n of nodes) {
-            for (const slug of n.links || []) {
-                const t = bySlug.get(slug);
-                if (!t || t === n) continue;
-                const key = [n.slug, t.slug].sort().join("|");
-                if (seen.has(key)) continue;
-                seen.add(key);
-                links.push({ source: n, target: t });
-            }
-        }
-        return { nodes, links };
-    }, [quests]);
-
-    // Adjacency, for hover highlighting.
-    const neighbors = useMemo(() => {
-        const m = new Map<string, Set<string>>();
-        for (const l of links) {
-            (m.get(l.source.slug) ?? m.set(l.source.slug, new Set()).get(l.source.slug)!).add(l.target.slug);
-            (m.get(l.target.slug) ?? m.set(l.target.slug, new Set()).get(l.target.slug)!).add(l.source.slug);
-        }
-        return m;
-    }, [links]);
-
-    // Track the container size (forceCenter and the viewport depend on it).
-    useEffect(() => {
-        const el = wrapRef.current;
-        if (!el) return;
-        const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
-        ro.observe(el);
-        setSize({ w: el.clientWidth, h: el.clientHeight });
-        return () => ro.disconnect();
-    }, []);
-
-    // The simulation. Disciplines get anchor points on a ring so same-discipline
-    // quests cluster loosely (structure without adding colour — chrome.md).
-    useEffect(() => {
-        if (!size.w || !size.h || nodes.length === 0) return;
-        const cx = size.w / 2, cy = size.h / 2;
-        const discs = [...new Set(nodes.map(n => `${n.domain}/${n.discipline}`))];
-        const anchor = new Map(discs.map((d, i) => {
-            const a = (i / Math.max(1, discs.length)) * Math.PI * 2;
-            const r = Math.min(size.w, size.h) * 0.32;
-            return [d, { x: cx + Math.cos(a) * r, y: cy + Math.sin(a) * r }];
-        }));
-        const ax = (n: SimNode) => anchor.get(`${n.domain}/${n.discipline}`)!.x;
-        const ay = (n: SimNode) => anchor.get(`${n.domain}/${n.discipline}`)!.y;
-
-        const sim = forceSimulation(nodes)
-            .force("charge", forceManyBody().strength(-190))
-            .force("link", forceLink<SimNode, SimLink>(links).distance(64).strength(0.35))
-            .force("center", forceCenter(cx, cy))
-            .force("collide", forceCollide(NODE_R * 2.4))
-            .force("x", forceX(ax).strength(0.06))
-            .force("y", forceY(ay).strength(0.06));
-        simRef.current = sim;
-
-        if (animationsDisabled()) {
-            // Settle synchronously and render once — no animated jitter.
-            sim.stop();
-            for (let i = 0; i < 300; i++) sim.tick();
-            setTick(t => t + 1);
-        } else {
-            sim.on("tick", () => setTick(t => t + 1));
-        }
-        return () => { sim.stop(); simRef.current = null; };
-    }, [nodes, links, size.w, size.h]);
+    const { nodes, links, neighbors } = useGraphModel(quests);
+    const size = useElementSize(wrapRef);
+    const simRef = useForceLayout(nodes, links, size);
 
     // Screen → world coordinates, undoing the pan/zoom transform.
     const toWorld = (clientX: number, clientY: number) => {
@@ -244,16 +127,7 @@ const MapGraph = ({ quests }: { quests: MindQuest[] }) => {
             </div>
 
             {/* legend — real swatches, drawn by the same NodeMarks as the canvas */}
-            <div className="absolute left-2 bottom-2 flex flex-wrap items-center gap-x-3 gap-y-1 pointer-events-none bg-nier-100-lighter/80 px-1.5 py-1">
-                {LEGEND.map((it, i) => (
-                    <span key={i} className="inline-flex items-center gap-1">
-                        <svg width={22} height={22} className="block flex-shrink-0">
-                            <g transform="translate(11,11)"><NodeMarks state={it.state} due={it.due} r={6} /></g>
-                        </svg>
-                        <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/60">{it.label}</span>
-                    </span>
-                ))}
-            </div>
+            <Legend />
 
             </div>
 

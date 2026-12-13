@@ -83,8 +83,21 @@ const TransactionModal = ({ open, transaction, envelopes, payees, onClose, onSav
         }
     };
 
+    const actions = (
+        <>
+            <ErrorLine error={error} />
+            <div className="flex justify-between gap-2 pt-1">
+                {transaction ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
+                <div className="flex gap-2">
+                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
+                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
+                </div>
+            </div>
+        </>
+    );
+
     return (
-        <EditorModal open={open} title={transaction ? "Edit Transaction" : "New Transaction"} onClose={onClose}>
+        <EditorModal open={open} title={transaction ? "Edit Transaction" : "New Transaction"} onClose={onClose} actions={actions}>
             <KindToggle kind={kind} onChange={setKind} />
             <MoneyField label="Amount $" value={amount} onChange={setAmount} />
             {kind === "spending"
@@ -107,16 +120,6 @@ const TransactionModal = ({ open, transaction, envelopes, payees, onClose, onSav
                     </span>
                 </label>
             )}
-
-            <ErrorLine error={error} />
-
-            <div className="flex justify-between gap-2 pt-1">
-                {transaction ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
-                <div className="flex gap-2">
-                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
-                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
-                </div>
-            </div>
         </EditorModal>
     );
 };

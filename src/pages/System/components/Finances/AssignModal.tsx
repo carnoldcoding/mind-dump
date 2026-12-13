@@ -11,6 +11,8 @@ type Props = {
     open: boolean;
     /** The Assignment being edited, or null to make a new one. */
     assignment: Assignment | null;
+    /** The Envelope a new move goes to, when the caller already knows it. */
+    initialTo?: string;
     envelopes: Envelope[];
     summary: FinanceSummary;
     today: string;
@@ -26,10 +28,10 @@ type Props = {
 //
 // Each end gets a card of the figures the move changes, before and after, so
 // the Envelope tab is not needed to decide an amount (envelope-ux R14–R17).
-const AssignModal = ({ open, assignment, envelopes, summary, today, onClose, onSaved }: Props) => {
+const AssignModal = ({ open, assignment, initialTo, envelopes, summary, today, onClose, onSaved }: Props) => {
     const [amount, setAmount] = useState(assignment ? centsToInput(assignment.amount) : "");
     const [from, setFrom] = useState(assignment?.sourceEnvelopeId ?? "");
-    const [to, setTo] = useState(assignment?.envelopeId ?? "");
+    const [to, setTo] = useState(assignment?.envelopeId ?? initialTo ?? "");
     const [date, setDate] = useState(assignment?.date ?? todayIso());
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
@@ -82,8 +84,21 @@ const AssignModal = ({ open, assignment, envelopes, summary, today, onClose, onS
         return <EndCard testId={testId} envelope={envelope} balance={preview.balance} needed={preview.needed} />;
     };
 
+    const actions = (
+        <>
+            <ErrorLine error={error} />
+            <div className="flex justify-between gap-2 pt-1">
+                {assignment ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
+                <div className="flex gap-2">
+                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
+                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
+                </div>
+            </div>
+        </>
+    );
+
     return (
-        <EditorModal open={open} title={assignment ? "Edit Assignment" : "Assign / Move"} onClose={onClose}>
+        <EditorModal open={open} title={assignment ? "Edit Assignment" : "Assign / Move"} onClose={onClose} actions={actions}>
             <EnvelopeSelect
                 label="From"
                 envelopes={envelopes.filter(e => e._id !== to)}
@@ -104,16 +119,6 @@ const AssignModal = ({ open, assignment, envelopes, summary, today, onClose, onS
             {card(to, "card-to")}
             <MoneyField label="Amount $" value={amount} onChange={setAmount} />
             <DateField label="Date" value={date} onChange={setDate} />
-
-            <ErrorLine error={error} />
-
-            <div className="flex justify-between gap-2 pt-1">
-                {assignment ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
-                <div className="flex gap-2">
-                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
-                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
-                </div>
-            </div>
         </EditorModal>
     );
 };

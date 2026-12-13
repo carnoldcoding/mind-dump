@@ -1,12 +1,11 @@
 import { useLayoutEffect, useRef, useState } from "react";
-import { backend } from "../../../../api/backend";
-import { describeTarget, formatCents, todayIso } from "./money";
+import { describeTarget, formatCents } from "./money";
 import { ErrorLine, NewRow, Section, smallBtn } from "./ui";
 import { ToolbarRow } from "../../../../components/common/ToolbarRow";
-import { errorText } from "./errorText";
+import { totalNeeded } from "./envelopes";
 import { DragHandle, SortableList } from "../../../../components/common/Sortable";
 import { useSortableRow } from "../../../../hooks/useSortableRow";
-import { moveItem } from "../../../../utils/reorder";
+import { useEnvelopeActions } from "./useEnvelopeActions";
 import type { Envelope, FinanceData } from "../../../../types/finances";
 
 type Props = {
@@ -22,46 +21,9 @@ const negative = (cents: number) => (cents < 0 ? "text-red-800" : "text-nier-tex
 // zero-based budgeting is the job of bringing it to $0; each Envelope shows
 // what it holds and what its Target still needs this month (R12–R14).
 const EnvelopesTab = ({ data, onChanged, onOpenEnvelope, onAssign }: Props) => {
-    const [funding, setFunding] = useState(false);
-    const [error, setError] = useState("");
+    const { shown, archived, funding, error, fund, move, restore } = useEnvelopeActions(data, onChanged);
     const [showArchived, setShowArchived] = useState(false);
-
-    const active = data.envelopes.filter(e => !e.archived);
-    const archived = data.envelopes.filter(e => e.archived);
-    const totalNeeded = active.reduce((n, e) => n + (data.summary.envelopes[e._id]?.needed ?? 0), 0);
-
-    const run = async (work: () => Promise<unknown>) => {
-        setError("");
-        try { await work(); onChanged(); } catch (e) { setError(errorText(e)); }
-    };
-
-    const handleFund = async () => {
-        setFunding(true);
-        await run(() => backend.fundFinanceTargets(todayIso()));
-        setFunding(false);
-    };
-
-    // A drop shows at once. The local order holds only while the data it was
-    // made from is current: the next load brings the server's order, and with
-    // it any Envelope added or restored since. A failed write drops the local
-    // order, so the list returns to the old one (envelope-ux R8).
-    const [order, setOrder] = useState<{ ids: string[]; madeFrom: Envelope[] } | null>(null);
-    const shown = order && order.madeFrom === data.envelopes
-        ? order.ids.map(id => active.find(e => e._id === id)).filter((e): e is Envelope => !!e)
-        : active;
-
-    const handleMove = async (from: number, to: number) => {
-        const ids = moveItem(shown.map(e => e._id), from, to);
-        setOrder({ ids, madeFrom: data.envelopes });
-        setError("");
-        try {
-            await backend.reorderFinanceEnvelopes(ids);
-            onChanged();
-        } catch (e) {
-            setOrder(null);
-            setError(errorText(e));
-        }
-    };
+    const targetsNeed = totalNeeded(data);
 
     const unassigned = data.summary.unassigned;
 
@@ -75,13 +37,13 @@ const EnvelopesTab = ({ data, onChanged, onOpenEnvelope, onAssign }: Props) => {
                             {formatCents(unassigned)}
                         </span>
                         <span className="text-label text-nier-text-dark/60">
-                            Targets need {formatCents(totalNeeded)} this month
+                            Targets need {formatCents(targetsNeed)} this month
                         </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                         <button
-                            onClick={handleFund}
-                            disabled={funding || unassigned <= 0 || totalNeeded === 0}
+                            onClick={fund}
+                            disabled={funding || unassigned <= 0 || targetsNeed === 0}
                             className={smallBtn}
                         >
                             {funding ? "…" : "Fund targets"}
@@ -99,7 +61,7 @@ const EnvelopesTab = ({ data, onChanged, onOpenEnvelope, onAssign }: Props) => {
                 {shown.length === 0 ? (
                     <p className="text-label text-nier-text-dark/35 uppercase tracking-widest px-3 py-3">Add an Envelope to begin.</p>
                 ) : (
-                    <EnvelopeTable envelopes={shown} data={data} onOpen={onOpenEnvelope} onMove={handleMove} />
+                    <EnvelopeTable envelopes={shown} data={data} onOpen={onOpenEnvelope} onMove={move} />
                 )}
             </Section>
 
@@ -114,7 +76,7 @@ const EnvelopesTab = ({ data, onChanged, onOpenEnvelope, onAssign }: Props) => {
                         <div key={e._id} className="flex items-center justify-between gap-3 px-3 py-2 border-b border-nier-150/30 last:border-0">
                             <span className="text-label text-nier-text-dark/70 truncate">{e.name}</span>
                             <button
-                                onClick={() => run(() => backend.updateFinanceEnvelope(e._id, { archived: false }))}
+                                onClick={() => restore(e._id)}
                                 className={smallBtn}
                             >
                                 Restore

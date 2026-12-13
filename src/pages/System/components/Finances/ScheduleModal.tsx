@@ -73,8 +73,21 @@ const ScheduleModal = ({ open, schedule, envelopes, payees, onClose, onSaved }: 
         }
     };
 
+    const actions = (
+        <>
+            <ErrorLine error={error} />
+            <div className="flex justify-between gap-2 pt-1">
+                {schedule ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
+                <div className="flex gap-2">
+                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
+                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
+                </div>
+            </div>
+        </>
+    );
+
     return (
-        <EditorModal open={open} title={schedule ? "Edit Schedule" : "New Schedule"} onClose={onClose}>
+        <EditorModal open={open} title={schedule ? "Edit Schedule" : "New Schedule"} onClose={onClose} actions={actions}>
             <KindToggle kind={kind} onChange={setKind} />
             <TextField label="Payee" value={payee} onChange={setPayee} autofillData={payees} suggestWhenEmpty />
             <MoneyField label="Amount $" value={amount} onChange={setAmount} />
@@ -86,16 +99,6 @@ const ScheduleModal = ({ open, schedule, envelopes, payees, onClose, onSaved }: 
                 A day the month lacks, like the 31st in November, records on the month's last day.
             </p>
             <TextField label="Note" value={note} onChange={setNote} />
-
-            <ErrorLine error={error} />
-
-            <div className="flex justify-between gap-2 pt-1">
-                {schedule ? <button onClick={handleDelete} className={secondaryBtn}>Delete</button> : <span />}
-                <div className="flex gap-2">
-                    <button onClick={onClose} className={secondaryBtn}>Cancel</button>
-                    <button onClick={handleSave} disabled={saving} className={primaryBtn}>{saving ? "…" : "Save"}</button>
-                </div>
-            </div>
         </EditorModal>
     );
 };

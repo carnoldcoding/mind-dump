@@ -6,8 +6,8 @@ import {
 } from "chart.js";
 import { formatCents } from "./money";
 import {
-    cumulativeByDay, dailySpending, daysInMonth, largest, monthLabel, monthOf, monthTotals, monthlySeries,
-    shiftMonth, spendingByEnvelope, type Month,
+    cumulativeByDay, dailySpending, daysInMonth, largest, monthLabel, monthOf, monthlySeries,
+    shiftMonth, spendingByEnvelope, summaryTiles, type Month,
 } from "./report";
 import { GRID, INCOME, INK, INK_LIGHT, OTHER, RAMP, SPENDING, envelopeColors } from "./palette";
 import { MonthPicker, Section } from "./ui";
@@ -23,7 +23,6 @@ const axisDollars = (v: number | string) => {
     const n = Number(v) / 100;
     return Math.abs(n) >= 1000 ? `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}k` : `$${n}`;
 };
-const percent = (r: number) => `${Math.round(r * 100)}%`;
 
 // Recessive axes and a dark tooltip, the same chrome Body's chart wears.
 const baseOptions = {
@@ -105,14 +104,8 @@ const ReportTab = ({ data, month, onMonth }: Props) => {
 
 // ── Chart 1: the month in four numbers ─────────────────────────────
 
-const Tiles = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
-    const t = monthTotals(transactions, month);
-    const tiles = [
-        { label: "Income", value: dollars(t.income) },
-        { label: "Spending", value: dollars(t.spending) },
-        { label: "Net", value: dollars(t.net), negative: t.net < 0 },
-        { label: "Savings rate", value: t.savingsRate == null ? "—" : percent(t.savingsRate), negative: (t.savingsRate ?? 0) < 0 },
-    ];
+export const Tiles = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
+    const tiles = summaryTiles(transactions, month);
     return (
         <div className="grid grid-cols-2 sm:grid-cols-4">
             {tiles.map(tile => (
@@ -129,7 +122,7 @@ const Tiles = ({ transactions, month }: { transactions: Transaction[]; month: Mo
 
 // ── Chart 2: income and spending side by side, net as a line ───────
 
-const IncomeVsSpending = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
+export const IncomeVsSpending = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
     const series = monthlySeries(transactions, month);
     const data: MixedData = {
         labels: series.map(s => monthLabel(s.month, "short")),
@@ -154,7 +147,7 @@ const IncomeVsSpending = ({ transactions, month }: { transactions: Transaction[]
 
 // ── Chart 3: the month's spending, by Envelope ─────────────────────
 
-type EnvelopeChartProps = {
+export type EnvelopeChartProps = {
     transactions: Transaction[];
     month: Month;
     envelopes: Envelope[];
@@ -176,7 +169,7 @@ function foldedSeries(ids: string[], colors: Map<string, string | null>, nameOf:
     ];
 }
 
-const SpendingShare = ({ transactions, month, colors, nameOf }: EnvelopeChartProps) => {
+export const SpendingShare = ({ transactions, month, colors, nameOf }: EnvelopeChartProps) => {
     const by = spendingByEnvelope(transactions, month);
     if (by.size === 0) return <Empty />;
     const groups = foldedSeries([...by.keys()], colors, nameOf);
@@ -206,14 +199,17 @@ const SpendingShare = ({ transactions, month, colors, nameOf }: EnvelopeChartPro
 
 // ── Chart 4: each Envelope's spending against its Target ───────────
 
-const SpendingVsTarget = ({ transactions, month, envelopes }: Omit<EnvelopeChartProps, "colors" | "nameOf">) => {
+type TargetChartProps = Omit<EnvelopeChartProps, "colors" | "nameOf">;
+
+/** The chart and its caption, without the frame, so the phone can band it. */
+export const SpendingVsTargetChart = ({ transactions, month, envelopes }: TargetChartProps) => {
     const by = spendingByEnvelope(transactions, month);
     const shown = envelopes
         .filter(e => (by.get(e._id) ?? 0) > 0 || (!e.archived && e.target))
         .sort((a, b) => a.sortOrder - b.sortOrder);
     const height = Math.max(10, shown.length * 2.25 + 4);
     return (
-        <Section title="Spending vs Target">
+        <>
             {shown.length === 0 ? <div className="h-40"><Empty /></div> : (
                 <div data-reveal-own className="w-full px-3 pt-2 pb-3" style={{ height: `${height}rem` }}>
                     <Chart
@@ -260,13 +256,19 @@ const SpendingVsTarget = ({ transactions, month, envelopes }: Omit<EnvelopeChart
             <p className="text-label text-nier-text-dark/60 px-3 pb-3">
                 The dark mark is the Target. A bar past its mark is drawn in the spending color.
             </p>
-        </Section>
+        </>
     );
 };
 
+const SpendingVsTarget = (props: TargetChartProps) => (
+    <Section title="Spending vs Target">
+        <SpendingVsTargetChart {...props} />
+    </Section>
+);
+
 // ── Chart 5: this month's running total against last month's ───────
 
-const MonthPace = ({ transactions, month, today }: { transactions: Transaction[]; month: Month; today: string }) => {
+export const MonthPace = ({ transactions, month, today }: { transactions: Transaction[]; month: Month; today: string }) => {
     const prev = shiftMonth(month, -1);
     const current = cumulativeByDay(transactions, month);
     const before = cumulativeByDay(transactions, prev);
@@ -296,7 +298,7 @@ const MonthPace = ({ transactions, month, today }: { transactions: Transaction[]
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-const SpendingCalendar = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
+export const SpendingCalendar = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
     const [hover, setHover] = useState<string | null>(null);
     const by = dailySpending(transactions, month);
     const max = Math.max(0, ...by.values());
@@ -338,7 +340,7 @@ const SpendingCalendar = ({ transactions, month }: { transactions: Transaction[]
 
 // ── Chart 7: each Envelope's spending across the year ──────────────
 
-const EnvelopeTrend = ({ transactions, month, colors, nameOf }: EnvelopeChartProps) => {
+export const EnvelopeTrend = ({ transactions, month, colors, nameOf }: EnvelopeChartProps) => {
     const months = monthlySeries(transactions, month).map(s => s.month);
     const perMonth = months.map(mo => spendingByEnvelope(transactions, mo));
     const ids = [...new Set(perMonth.flatMap(by => [...by.keys()]))];
@@ -371,7 +373,7 @@ const EnvelopeTrend = ({ transactions, month, colors, nameOf }: EnvelopeChartPro
 
 // ── Chart 8: the share of income kept, month by month ──────────────
 
-const SavingsRate = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
+export const SavingsRate = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
     const series = monthlySeries(transactions, month);
     return (
         <Line
@@ -399,32 +401,36 @@ const SavingsRate = ({ transactions, month }: { transactions: Transaction[]; mon
 
 // ── Chart 9: the month's largest purchases ─────────────────────────
 
-const LargestPurchases = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
+/** The chart without the frame, so the phone can band it. */
+export const LargestPurchasesChart = ({ transactions, month }: { transactions: Transaction[]; month: Month }) => {
     const top = largest(transactions, month, 10);
     const label = (t: Transaction) => t.payee || t.note || t.date;
+    if (top.length === 0) return <Empty />;
     return (
-        <ChartBox title="Largest purchases">
-            {top.length === 0 ? <Empty /> : (
-                <Bar
-                    data={{
-                        labels: top.map(label),
-                        datasets: [{ label: "Spent", data: top.map(t => t.amount), backgroundColor: SPENDING, borderRadius: 4, barPercentage: 0.7 }],
-                    }}
-                    options={{
-                        ...baseOptions,
-                        indexAxis: "y" as const,
-                        plugins: {
-                            ...baseOptions.plugins,
-                            legend: { display: false },
-                            tooltip: { ...baseOptions.plugins.tooltip, callbacks: { title: (c: TooltipItem<"bar">[]) => `${top[c[0].dataIndex].date} · ${label(top[c[0].dataIndex])}`, label: (c: TooltipItem<"bar">) => dollars(c.parsed.x ?? 0) } },
-                        },
-                        scales: { x: { ...scale(), beginAtZero: true }, y: scale(false) },
-                    }}
-                />
-            )}
-        </ChartBox>
+        <Bar
+            data={{
+                labels: top.map(label),
+                datasets: [{ label: "Spent", data: top.map(t => t.amount), backgroundColor: SPENDING, borderRadius: 4, barPercentage: 0.7 }],
+            }}
+            options={{
+                ...baseOptions,
+                indexAxis: "y" as const,
+                plugins: {
+                    ...baseOptions.plugins,
+                    legend: { display: false },
+                    tooltip: { ...baseOptions.plugins.tooltip, callbacks: { title: (c: TooltipItem<"bar">[]) => `${top[c[0].dataIndex].date} · ${label(top[c[0].dataIndex])}`, label: (c: TooltipItem<"bar">) => dollars(c.parsed.x ?? 0) } },
+                },
+                scales: { x: { ...scale(), beginAtZero: true }, y: scale(false) },
+            }}
+        />
     );
 };
+
+const LargestPurchases = (props: { transactions: Transaction[]; month: Month }) => (
+    <ChartBox title="Largest purchases">
+        <LargestPurchasesChart {...props} />
+    </ChartBox>
+);
 
 const Empty = () => (
     <div className="h-full flex items-center justify-center">

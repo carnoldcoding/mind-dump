@@ -1,10 +1,7 @@
-import { useState } from "react";
 import { TextField } from "../../../../components/common/TextField";
 import { ShadowBox } from "../../../../components/common/ShadowBox";
-import { backend } from "../../../../api/backend";
-import { parseDollars, todayIso } from "./money";
+import { useLogSpending } from "./useLogSpending";
 import { EnvelopeSelect, ErrorLine, MoneyField, primaryBtn } from "./ui";
-import { errorText } from "./errorText";
 import type { Envelope } from "../../../../types/finances";
 
 type Props = {
@@ -19,34 +16,8 @@ type Props = {
 // income go through the full form on the Transactions tab (D15). Two columns
 // on a phone, one row from `sm` up, so it fits 360px without scrolling (R22).
 const LogBar = ({ envelopes, payees, onSaved }: Props) => {
-    const [amount, setAmount] = useState("");
-    const [envelopeId, setEnvelopeId] = useState("");
-    const [payee, setPayee] = useState("");
-    const [saving, setSaving] = useState(false);
-    const [error, setError] = useState("");
-
-    const handleLog = async () => {
-        const cents = parseDollars(amount);
-        if (cents == null) { setError("Enter an amount"); return; }
-        if (!envelopeId) { setError("Pick an Envelope"); return; }
-
-        setSaving(true);
-        setError("");
-        try {
-            await backend.addFinanceTransaction({
-                date: todayIso(), amount: cents, kind: "spending", envelopeId, payee: payee.trim(),
-            });
-            // The Envelope stays picked: several purchases in a row often
-            // come out of the same one.
-            setAmount("");
-            setPayee("");
-            onSaved();
-        } catch (e) {
-            setError(errorText(e));
-        } finally {
-            setSaving(false);
-        }
-    };
+    const { amount, setAmount, envelopeId, setEnvelopeId, payee, setPayee, saving, error, log } = useLogSpending(onSaved);
+    const handleLog = () => { log(); };
 
     return (
         <ShadowBox as="section" label="Log spending" wrapperClassName="shrink-0" className="bg-nier-100-lighter border border-nier-150">

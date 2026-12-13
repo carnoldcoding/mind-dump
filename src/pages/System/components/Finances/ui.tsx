@@ -3,6 +3,7 @@ import { Modal } from "../../../../components/common/Modal";
 import { ShadowBox } from "../../../../components/common/ShadowBox";
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline";
 import { cascade } from "../../../../utils/motion";
+import { useIsPhone } from "../../../../hooks/useIsPhone";
 import type { Envelope } from "../../../../types/finances";
 
 // Small pieces the Finances window repeats. They draw in the same grammar as
@@ -107,29 +108,59 @@ export const ErrorLine = ({ error }: { error: string }) =>
  * The form-editor modal every Finances dialog uses: Modal wipes the surface,
  * the contents Cascade on each open (ADR-0012), and a stray tap outside does
  * not discard an edit (docs/chrome.md).
+ *
+ * On the desktop the body holds the fields, then `actions`, then `below`.
+ * On a phone Modal draws a full-height sheet, and this keeps the title strip
+ * with ✕ at the top, scrolls the fields and `below`, and pins `actions` to
+ * the bottom edge (spec R27).
  */
-export const EditorModal = ({ open, title, onClose, children }: {
+export const EditorModal = ({ open, title, onClose, children, actions, below }: {
     open: boolean;
     title: string;
     onClose: () => void;
     children: ReactNode;
+    /** The error line and the buttons that save, cancel or delete. */
+    actions?: ReactNode;
+    /** More of the record, under the actions on the desktop. */
+    below?: ReactNode;
 }) => {
     const scope = useRef<HTMLElement>(null);
+    const phone = useIsPhone();
     useRevealTimeline(open, (tl) => {
         if (scope.current) cascade(tl, scope.current, 0.1);
     }, scope, [open]);
 
     return (
         <Modal open={open} onClose={onClose} dismissOnOutsidePress={false} label={title} className="w-full max-w-md">
-            <article ref={scope} className="bg-nier-100-lighter relative max-h-[85vh] flex flex-col">
-                <div className="h-10 bg-nier-150 flex items-center justify-between px-5 shrink-0">
-                    <span data-modal-title className="text-nier-text-dark text-title uppercase tracking-wide truncate">{title}</span>
-                    <button onClick={onClose} aria-label="Close" className="text-title leading-none cursor-pointer hover:text-nier-dark transition-colors">×</button>
-                </div>
-                <div data-modal-body className="p-5 flex flex-col gap-4 overflow-y-auto">
-                    {children}
-                </div>
-            </article>
+            {phone ? (
+                <article ref={scope} className="bg-nier-100-lighter relative flex flex-col">
+                    <div className="h-10 bg-nier-150 flex items-center justify-between pl-3 shrink-0">
+                        <span data-modal-title className="text-nier-text-dark text-label uppercase tracking-widest truncate">{title}</span>
+                        <button onClick={onClose} aria-label="Close" className="w-11 h-10 text-label active:bg-nier-dark/15">✕</button>
+                    </div>
+                    <div data-modal-body className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-4">
+                        {children}
+                        {below}
+                    </div>
+                    {actions && (
+                        <div data-modal-actions className="shrink-0 border-t border-nier-150 bg-nier-100 p-2 flex flex-col gap-2">
+                            {actions}
+                        </div>
+                    )}
+                </article>
+            ) : (
+                <article ref={scope} className="bg-nier-100-lighter relative max-h-[85vh] flex flex-col">
+                    <div className="h-10 bg-nier-150 flex items-center justify-between px-5 shrink-0">
+                        <span data-modal-title className="text-nier-text-dark text-title uppercase tracking-wide truncate">{title}</span>
+                        <button onClick={onClose} aria-label="Close" className="text-title leading-none cursor-pointer hover:text-nier-dark transition-colors">×</button>
+                    </div>
+                    <div data-modal-body className="p-5 flex flex-col gap-4 overflow-y-auto">
+                        {children}
+                        {actions}
+                        {below}
+                    </div>
+                </article>
+            )}
         </Modal>
     );
 };

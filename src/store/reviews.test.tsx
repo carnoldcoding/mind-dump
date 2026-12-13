@@ -8,7 +8,7 @@ import { render, screen, cleanup, waitFor, act, fireEvent } from "@testing-libra
 import { MemoryRouter, Route, Routes } from "react-router";
 import Review from "../pages/Review";
 import Now from "../pages/Now";
-import { ReviewList } from "../pages/System/components/ReviewPanel/ReviewList";
+import LibraryWindow from "../pages/System/components/Library";
 import { backend } from "../api/backend";
 import { BootSequenceProvider } from "../context/BootSequenceContext";
 import { resetReviewsStore } from "./reviews";
@@ -28,6 +28,7 @@ vi.mock("../api/backend", () => ({
         deleteAudioTrack: vi.fn(),
         deleteImage: vi.fn(),
         uploadUrl: vi.fn(),
+        searchMetadata: vi.fn(),
     },
 }));
 
@@ -77,6 +78,7 @@ beforeEach(() => {
     mocked.getAudioTracks.mockResolvedValue([]);
     mocked.getImages.mockResolvedValue([]);
     mocked.saveReview.mockResolvedValue({});
+    mocked.searchMetadata.mockResolvedValue({ results: [] });
 });
 
 afterEach(() => {
@@ -154,24 +156,24 @@ describe("ordering by when I finished something", () => {
         expect(precedes("Finished Between", "Finished First")).toBe(true);
     });
 
-    // Story 5: the System list's "Date" sort is the one whose label was
-    // lying, so it gets its own test rather than riding on the grid's.
-    it("sorts the System list by completion date, not release date", async () => {
+    // The Library's Recent sort orders finished Reviews by when they were
+    // finished, not by when they were released.
+    it("sorts the Library by completion date, not release date", async () => {
         mocked.getReviews.mockResolvedValue([
-            review("Old Game New Finish", { release_date: "01/01/1990", date_completed: "2026-07-05" }),
-            review("New Game Old Finish", { release_date: "12/12/2024", date_completed: "2026-01-05" }),
+            review("Old Game New Finish", { status: "done", release_date: "1990-01-01", date_completed: "2026-07-05" }),
+            review("New Game Old Finish", { status: "done", release_date: "2024-12-12", date_completed: "2026-01-05" }),
         ]);
 
-        render(<ReviewList />);
+        render(<LibraryWindow />);
         await screen.findByText("Old Game New Finish");
 
-        fireEvent.click(screen.getByText("date"));
+        fireEvent.click(screen.getByRole("button", { name: /recent/i }));
 
         // Most recently finished first, which is the opposite of release order.
         expect(precedes("Old Game New Finish", "New Game Old Finish")).toBe(true);
 
         // Flipped, the oldest finish leads.
-        fireEvent.click(screen.getByText("date"));
+        fireEvent.click(screen.getByRole("button", { name: /recent/i }));
         expect(precedes("New Game Old Finish", "Old Game New Finish")).toBe(true);
     });
 });
@@ -184,8 +186,9 @@ describe("the editor's Release Date control", () => {
             review("Nioh", { release_date: "02/07/2017" }),
         ]);
 
-        render(<ReviewList />);
-        fireEvent.click(await screen.findByText("Nioh"));
+        render(<LibraryWindow />);
+        fireEvent.click(await screen.findByRole("button", { name: "Nioh" }));
+        fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
         const released = await screen.findByLabelText("Release Date");
         expect((released as HTMLInputElement).value).toBe("2017-02-07");
@@ -196,8 +199,9 @@ describe("the editor's Release Date control", () => {
             review("Doom", { release_date: "2016-05-13" }),
         ]);
 
-        render(<ReviewList />);
-        fireEvent.click(await screen.findByText("Doom"));
+        render(<LibraryWindow />);
+        fireEvent.click(await screen.findByRole("button", { name: "Doom" }));
+        fireEvent.click(screen.getByRole("button", { name: "Edit" }));
 
         const released = await screen.findByLabelText("Release Date");
         expect((released as HTMLInputElement).value).toBe("2016-05-13");
@@ -208,22 +212,20 @@ describe("a write from System", () => {
     it("is reflected the next time a surface reads the collection", async () => {
         mocked.getReviews.mockResolvedValue([review("Nioh")]);
 
-        render(<ReviewList />);
-        await screen.findByText("Nioh");
+        render(<LibraryWindow />);
+        await screen.findByRole("button", { name: "Nioh" });
 
         // The collection the refetch will land on.
         mocked.getReviews.mockResolvedValue([review("Nioh"), review("Onimusha")]);
 
-        fireEvent.click(screen.getByText("Add Review"));
-
-        const title = await screen.findByLabelText("Title");
-        fireEvent.change(title, { target: { value: "Onimusha" } });
-        fireEvent.click(screen.getByText("Save"));
+        // Capture is the Library's write that adds a Review.
+        fireEvent.change(screen.getByRole("combobox", { name: "Title" }), { target: { value: "Onimusha" } });
+        fireEvent.click(screen.getByRole("button", { name: "Capture" }));
 
         await waitFor(() => expect(mocked.saveReview).toHaveBeenCalled());
         expect(mocked.saveReview.mock.calls[0][0]).toMatchObject({ title: "Onimusha" });
         // The write invalidated the collection, so it was asked for again.
         await waitFor(() => expect(mocked.getReviews).toHaveBeenCalledTimes(2));
-        expect(await screen.findByText("Onimusha")).toBeDefined();
+        expect(await screen.findByRole("button", { name: "Onimusha" })).toBeDefined();
     });
 });

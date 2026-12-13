@@ -5,24 +5,11 @@ import { useMindGraph } from "../../../../../store/mind";
 import { useSessionStore } from "../../../../../store/mindSession";
 import { animationsDisabled } from "../../../../../utils/animations";
 import { levelForLogos } from "../../../../../utils/mindLevel";
-import type { MindQuest } from "../../../../../types/mind";
+import { BOSS_EVERY, isDue, questGlyph as glyph } from "../model";
 
 // The live minimap beside the chat (spec §17): the active discipline, its quests
 // as nodes that ignite on mastery, a Boss meter, level, and Logos. Read-only —
 // the full Map tab owns exploration.
-
-const BOSS_EVERY = 3;
-
-// Glyph + tone for a quest's state. Palette is near-monochrome, so state reads
-// through fill/shape (chrome.md), not colour.
-function glyph(q: MindQuest): { mark: string; dim: boolean } {
-    if (q.prestiged) return { mark: "✦", dim: false };
-    if (q.mastered) return { mark: "●", dim: false };
-    if (q.streak > 0) return { mark: "◐", dim: false };
-    return { mark: "○", dim: true };
-}
-const isDue = (q: MindQuest) =>
-    q.mastered && !q.prestiged && !!q.nextRecallDue && new Date(q.nextRecallDue) <= new Date();
 
 const Minimap = ({ disciplineId }: { disciplineId: string | null }) => {
     const { quests, disciplines } = useMindGraph();

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     cumulativeByDay, dailySpending, largest, lastMonths, monthTotals, monthlySeries,
-    payeeSuggestions, spendingByEnvelope,
+    payeeSuggestions, spendingByEnvelope, summaryTiles,
 } from "./report";
 import type { Transaction } from "../../../../types/finances";
 
@@ -107,5 +107,23 @@ describe("largest (chart 9)", () => {
 describe("payeeSuggestions (R21)", () => {
     it("orders payees by how often they were used", () => {
         expect(payeeSuggestions(sample)).toEqual(["Kroger", "Landlord", "Cinema"]);
+    });
+});
+
+describe("summaryTiles", () => {
+    it("shows the month's income, spending, net and savings rate as text", () => {
+        const month = [pay("2026-10-01", 300000), tx("2026-10-05", 120000)];
+        expect(summaryTiles(month, "2026-10")).toEqual([
+            { label: "Income", value: "$3,000.00" },
+            { label: "Spending", value: "$1,200.00" },
+            { label: "Net", value: "$1,800.00", negative: false },
+            { label: "Savings rate", value: "60%", negative: false },
+        ]);
+    });
+
+    it("marks a month that spent more than came in, and has no rate without income", () => {
+        const tiles = summaryTiles([tx("2026-10-05", 5000)], "2026-10");
+        expect(tiles[2]).toEqual({ label: "Net", value: "-$50.00", negative: true });
+        expect(tiles[3]).toEqual({ label: "Savings rate", value: "—", negative: false });
     });
 });

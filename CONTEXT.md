@@ -39,11 +39,11 @@ _Avoid_: Add, Create, Quick-add
 **Backlog**:
 Everything unfinished, across all Categories at once — Reviews with Status `todo` or `active`. A Review joins it the moment it's captured and leaves it only when it goes `done`; nothing is added or removed by hand. Starting something doesn't take it off the list, because it isn't off the list until it's finished.
 
-Lives **only in System**. There was a public Backlog page; it overlapped Now too heavily once both showed cards, and Now is the page that matters to a reader ([ADR-0004](./docs/adr/0004-backlog-as-unfinished-work.md)).
+Lives **only in System**, as the Queued and Started stages inside the **Library** ([ADR-0014](./docs/adr/0014-library-holds-the-whole-lifecycle.md)). There was a public Backlog page; it overlapped Now too heavily once both showed cards, and Now is the page that matters to a reader ([ADR-0004](./docs/adr/0004-backlog-as-unfinished-work.md)).
 _Avoid_: Queue, Wishlist, To-read, Someday list
 
 **Started / Not Started**:
-How the Backlog labels the two Statuses it contains — `active` and `todo` respectively. UI copy, not a fourth and fifth Status: the underlying values are unchanged, and "Started" on the Backlog is the same thing as "In Progress" on Now. Both shelves exist so the overlap with Now reads as deliberate rather than as duplication.
+How the Library labels the two unfinished Statuses — `active` and `todo` respectively ("Queued" for `todo`, "Finished" for `done`). UI copy, not a fourth and fifth Status: the underlying values are unchanged, and "Started" on the Backlog is the same thing as "In Progress" on Now. Both shelves exist so the overlap with Now reads as deliberate rather than as duplication.
 
 **Search**:
 Title lookup across every Category and every Status, opened as a modal rather than visited as a page. It has no control in the navigation bar: each Category shelf searches itself from a field in its own panel, beside filters a modal cannot offer, so the bar's Search tab had become a second and worse way to do what the page you are on already does. Reached by keyboard, or by a URL carrying the param. Still finds all Reviews, queued ones included, so it also answers whether something has already been captured — which matters more now that the Backlog is System-only.
@@ -66,9 +66,14 @@ A Review can carry several Genres, so a compound of two existing Genres is not a
 ### System (admin area)
 
 **System**:
-The personal dashboard, styled as a retro desktop/terminal, reachable only from a **Trusted device**. Contains five areas ("windows"): Backlog, Reviews management, Body tracking, Mind, and Finances. This is where Reviews get authored/edited — the public Now/Backlog/Category pages are read-only.
+The personal dashboard, styled as a retro desktop/terminal, reachable only from a **Trusted device**. Contains four apps ("windows"): Library, Body, Mind, and Finances. This is where Reviews get authored/edited — the public Now and Category pages are read-only.
 
-The first two split the collection by lifecycle: **Backlog** owns unfinished work — capture, grooming, and the `todo → active → done` transitions — and **Reviews** owns finished work: critique, rating, screenshots, audio, mods. An unfinished Review is edited from the Backlog folder, since the Reviews window no longer lists it ([ADR-0004](./docs/adr/0004-backlog-as-unfinished-work.md)).
+**Library**:
+The System app that holds every Review, whatever its Status: capture, the `todo → active → done` stage moves (a held press), and the editor. It replaced the separate Backlog and Reviews windows ([ADR-0014](./docs/adr/0014-library-holds-the-whole-lifecycle.md)). Its Stage facet reads Needs you, All, Queued, Started, Finished.
+_Avoid_: Backlog window, Reviews window, Archive
+
+**Needs you**:
+A Review that wants attention in the Library: `active`, or `done` with no Critique section written. Derived, never stored.
 
 **Trusted device**:
 A device (currently: one phone, one computer) enrolled in the Tailscale tailnet used to reach `System` and every non-public API route. Trust is network identity, not a credential — there is no login form, password, or token anywhere in this app. See [ADR-0001](./docs/adr/0001-tailnet-gated-system-access.md).

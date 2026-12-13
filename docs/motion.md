@@ -158,6 +158,28 @@ A stage *hold* and a gesture *duration* are deliberately different numbers — a
 hold is how long a stage waits before handing over, a duration is how long the
 gesture takes — so they do not track each other. See the boot notes above.
 
+### Library and phone — [`Library/motion.ts`](../src/pages/System/components/Library/motion.ts), the stepped verbs at the end of [`utils/motion.ts`](../src/utils/motion.ts), [`Modal.tsx`](../src/components/common/Modal.tsx)
+
+All stepped, so they move like the rest of the chrome rather than gliding.
+
+| Motion | Value | Sets |
+|---|---|---|
+| Stepped FLIP move (`FLIP_MOVE`) | 0.36, `steps(6)` | a Library card sliding to its new place after a sort or a facet change |
+| FLIP enter (`FLIP_ENTER`) | 0.26, `steps(6)`, stagger 0.025, first 12 cards | a card new to the shelf, clip-wiping in |
+| Hold bar (`HOLD_STEPS` × `HOLD_STEP_MS`, `HoldBar.tsx`) | 8 × 90 ms = 720 ms | the held press that moves a stage; release before the end empties it. A timer, not a tween, so it runs with motion off |
+| Lifecycle bar growth | 0.4, `steps(8)`, CSS transition | a bar's width when the selection changes (a Response) |
+| Pulsing square (`usePulse`) | 0.6 per half, `steps(1)`, repeats | the end of the live lifecycle bar |
+| Sheet rise (`SHEET_FROM`/`SHEET_TO`) | 0.32, `steps(8)` | a form modal rising from the bottom on a phone |
+| Head swap | Wipe + Fade + Decode | the Library head's cover and title on a new selection |
+| Top swap | Fade | a Split's top region on a new selection (phone) |
+| Menu | Cascade | the phone's whole-screen menu, each time it opens |
+| Step-in (`stepIn`, `STEP_IN`) | 0.28, `steps(6)`, clip from the left | a Split's top or a swapped region on a phone: Current's rows and top, Body's top, Mind's Quest top, tab body and status strip, Finances' tops and payee field, a Review page section |
+| Scan-wipe (`scanWipe`, `SCAN_WIPE`) | 0.4, `steps(8)`, clip from the top | a cover on a phone: Current's top, the Review page |
+| Card wipe (`cardWipe`, `CARD_WIPE`) | 0.26, `steps(6)`, stagger 0.025, first 12 cards | a Category shelf's cards on first load or a Category change (phone) |
+| Shelf FLIP (`useStepFlip`) | 0.36, `steps(6)` | a Category shelf's cards moving after a search or filter change (phone) |
+| Cursor blink (`useLoopTimeline`) | 1.0, `steps(1)`, repeats | the caret in Search and Journal on a phone |
+| Square pulse (`useLoopTimeline`) | 1.2, `steps(2)`, each square 0.3 after the one before, repeats | the three squares in Search and Journal on a phone |
+
 ### Drag — dnd-kit defaults, [`src/components/common/Sortable.tsx`](../src/components/common/Sortable.tsx)
 
 | Value | Sets |

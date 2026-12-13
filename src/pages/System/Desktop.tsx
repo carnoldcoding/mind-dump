@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import ReviewsWindow from "./components/ReviewsWindow";
 import BodyWindow from "./components/Body";
-import BacklogWindow from "./components/Backlog";
+import LibraryWindow from "./components/Library";
 import MindWindow from "./components/Mind";
 import FinancesWindow from "./components/Finances";
 import { useRevealSignal } from "../../hooks/useRevealSignal";
@@ -29,10 +28,9 @@ const FolderIcon = ({ selected }: { selected: boolean }) => (
 
 // The apps the OS runs. Order here is the order the folder icons and the
 // tab strip render in.
-type AppId = "backlog" | "reviews" | "body" | "mind" | "finances";
+type AppId = "library" | "body" | "mind" | "finances";
 const APPS: { id: AppId; label: string }[] = [
-    { id: "backlog", label: "Backlog" },
-    { id: "reviews", label: "Reviews" },
+    { id: "library", label: "Library" },
     { id: "body", label: "Body" },
     { id: "mind", label: "Mind" },
     { id: "finances", label: "Finances" },
@@ -180,8 +178,7 @@ const Desktop = () => {
                             data-reveal-own
                             className={activeTab === id ? "flex-1 min-h-0 flex flex-col" : "hidden"}
                         >
-                            {id === "backlog" && <BacklogWindow />}
-                            {id === "reviews" && <ReviewsWindow />}
+                            {id === "library" && <LibraryWindow />}
                             {id === "body" && <BodyWindow />}
                             {id === "mind" && <MindWindow />}
                             {id === "finances" && <FinancesWindow />}
