@@ -3,16 +3,17 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react';
 import gsap from 'gsap';
 import { animationsDisabled } from '../../../../utils/animations';
+import { cardDelay } from '../../../../utils/motion';
 
 /** A card slides to its new place in six steps (R13). */
 export const FLIP_MOVE = { duration: 0.36, ease: 'steps(6)' };
-/** A card new to the shelf wipes in, in six steps, staggered. */
-export const FLIP_ENTER = { duration: 0.26, ease: 'steps(6)', stagger: 0.025 };
+/** A card new to the shelf wipes in, in six steps; the wave stops growing after twelve cards. */
+export const FLIP_ENTER = { duration: 0.26, ease: 'steps(6)' };
 
 /**
  * The stepped FLIP. Before each paint it measures every `[data-k]` child
  * against where it was, then plays each card from its old place to its new
- * one. Cards that were not there before wipe in.
+ * one. Cards that were not there before, the first fill included, wipe in.
  */
 export function useShelfFlip(scope: RefObject<HTMLElement | null>, order: string) {
     const last = useRef(new Map<string, DOMRect>());
@@ -29,7 +30,7 @@ export function useShelfFlip(scope: RefObject<HTMLElement | null>, order: string
             if (animationsDisabled()) return;
             const before = last.current.get(key);
             if (!before) {
-                if (last.current.size) entering.push(el);
+                entering.push(el);
                 return;
             }
             const dx = before.left - rect.left;
@@ -37,7 +38,9 @@ export function useShelfFlip(scope: RefObject<HTMLElement | null>, order: string
             if (dx || dy) gsap.fromTo(el, { x: dx, y: dy }, { x: 0, y: 0, ...FLIP_MOVE, clearProps: 'transform' });
         });
         if (entering.length) {
-            gsap.fromTo(entering.slice(0, 12), { clipPath: 'inset(0 100% 0 0)' }, { clipPath: 'inset(0 0% 0 0)', ...FLIP_ENTER, clearProps: 'clipPath' });
+            gsap.fromTo(entering, { clipPath: 'inset(0 100% 0 0)' }, {
+                clipPath: 'inset(0 0% 0 0)', ...FLIP_ENTER, stagger: (index: number) => cardDelay(index), clearProps: 'clipPath',
+            });
         }
         last.current = now;
     }, [scope, order]);
