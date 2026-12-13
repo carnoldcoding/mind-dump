@@ -9,11 +9,13 @@ import { cascade, wipe } from "../../utils/motion";
 import { usePanelHeight } from "../../hooks/usePanelHeight";
 import { Panel } from "../../components/common/Panel";
 import { Modal } from "../../components/common/Modal";
+import { useIsPhone } from "../../hooks/useIsPhone";
 import {
     RATING_CELLS, RATING_MAX, RELEASE_SPAN, finishedBounds, finishedReadout, ratingBounds, ratingReadout,
     releasedBounds, releasedReadout, shelfLine, spanLabel,
 } from "./shelf";
 import { useShelf, type Shelf } from "./useShelf";
+import ShelfPhone from "./Phone";
 
 /** One `label ......... value` line of the status readout. Same object as Now's. */
 const Readout = ({ label, value }: { label: string; value: React.ReactNode }) => (
@@ -654,7 +656,15 @@ const ReviewDesktop = ({ shelf }: { shelf: Shelf }) => {
     )
 }
 
-/** A Category shelf. */
-const Review = () => <ReviewDesktop shelf={useShelf()} />;
+/**
+ * A Category shelf. A phone gets its own Split; the desktop keeps the panel
+ * (spec D2). Both draw the one shelf state, so a rotation keeps the filters.
+ */
+const Review = () => {
+    const shelf = useShelf();
+    const phone = useIsPhone();
+    if (phone) return shelf.category ? <ShelfPhone shelf={shelf} /> : null;
+    return <ReviewDesktop shelf={shelf} />;
+};
 
 export default Review;
