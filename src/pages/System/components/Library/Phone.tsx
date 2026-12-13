@@ -5,7 +5,7 @@ import { useRef, useState } from 'react';
 import { BarKey, Divider, PhoneBar, PhoneScreen } from '../../../../components/phone';
 import { useRevealSignal } from '../../../../hooks/useRevealSignal';
 import { useRevealTimeline } from '../../../../hooks/useRevealTimeline';
-import { fade } from '../../../../utils/motion';
+import { stepIn } from '../../../../utils/motion';
 import { Capture } from './Capture';
 import { CATEGORY_KEYS, SORTS, STAGES, type SortKey } from './library';
 import { keyOf, useLibrary, type Library } from './useLibrary';
@@ -30,7 +30,7 @@ const ChipStrip = ({ lib }: { lib: Library }) => (
         <span aria-hidden="true" className="w-px bg-nier-150 flex-shrink-0 mx-1" />
         {[null, ...CATEGORY_KEYS].map(c => (
             <Chip key={c ?? 'any'} on={lib.controls.category === c} onClick={() => lib.setCategory(c)}>
-                {c && <TypeIcon type={c} size={12} light={lib.controls.category === c} />}{c ?? 'Any'}
+                {c && <TypeIcon type={c} size={12} light={lib.controls.category === c} />}{c ?? 'Any'}<span className="tabular-nums opacity-60">{lib.categoryCount(c)}</span>
             </Chip>
         ))}
     </div>
@@ -40,15 +40,17 @@ export const LibraryPhone = () => {
     const lib = useLibrary();
     // Capture and search share the space under the bar: opening one closes the other.
     const [row, setRow] = useState<'capture' | 'search' | null>(null);
+    // Search's text lives only while its row is open, so a hidden query never
+    // narrows the shelf and ✕ always clears and closes in one press.
     const toggle = (which: 'capture' | 'search') => {
-        if (which === 'search' && row === 'search') lib.setQuery('');
+        if (row === 'search') lib.setQuery('');
         setRow(r => (r === which ? null : which));
     };
-    const searchOpen = row === 'search' || lib.controls.query !== '';
+    const searchOpen = row === 'search';
 
     const top = useRef<HTMLDivElement>(null);
     const revealed = useRevealSignal();
-    useRevealTimeline(revealed, (tl) => fade(tl, '[data-library-top]'), top, [lib.selected ? keyOf(lib.selected) : '']);
+    useRevealTimeline(revealed, (tl) => stepIn(tl, '[data-library-top]'), top, [lib.selected ? keyOf(lib.selected) : '']);
 
     return (
         <PhoneScreen>
@@ -65,7 +67,7 @@ export const LibraryPhone = () => {
                 </>}
             />
             {row === 'capture' && <div className="p-2 border-b border-nier-150 flex-shrink-0"><Capture reviews={lib.reviews} onCaptured={() => setRow(null)} /></div>}
-            {searchOpen && row !== 'capture' && <div className="bg-nier-100-lighter/60 flex-shrink-0"><SearchField lib={lib} autoFocus={row === 'search'} /></div>}
+            {searchOpen && <div className="bg-nier-100-lighter/60 flex-shrink-0"><SearchField lib={lib} autoFocus /></div>}
 
             <div ref={top} className="h-[46%] flex-shrink-0 overflow-y-auto p-3 bg-nier-100-lighter/40">
                 {lib.selected && (
