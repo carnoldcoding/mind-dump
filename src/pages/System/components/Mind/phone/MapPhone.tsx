@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from "react";
 import type { MindQuest } from "../../../../../types/mind";
 import { useMindGraph } from "../../../../../store/mind";
 import { useRevealTimeline } from "../../../../../hooks/useRevealTimeline";
+import { usePulse } from "../../../../../hooks/usePulse";
 import { decode, fade, stepIn } from "../../../../../utils/motion";
 import { Split } from "../../../../../components/phone";
 import { groupByDiscipline, isDue } from "../model";
@@ -66,6 +67,8 @@ const GraphLens = ({ quests, selected, onPick }: { quests: MindQuest[]; selected
     useForceLayout(nodes, links, size);
     const [pan, setPan] = useState({ x: 0, y: 0 });
     const press = useRef<{ x: number; y: number; px: number; py: number; moved: boolean; slug: string | null } | null>(null);
+    const ring = useRef<SVGRectElement>(null);
+    usePulse(ring, selected !== null, selected);
 
     const onPointerDown = (e: React.PointerEvent) => {
         const slug = (e.target as Element).closest?.("[data-node]")?.getAttribute("data-node") ?? null;
@@ -104,7 +107,7 @@ const GraphLens = ({ quests, selected, onPick }: { quests: MindQuest[]; selected
                                     {/* A 40 px target around a node a finger can hit. */}
                                     <circle r={20} fill="transparent" />
                                     <NodeMarks state={stateOf(n)} due={isDue(n)} />
-                                    {on && <rect x={-NODE_R - 5} y={-NODE_R - 5} width={(NODE_R + 5) * 2} height={(NODE_R + 5) * 2}
+                                    {on && <rect ref={ring} x={-NODE_R - 5} y={-NODE_R - 5} width={(NODE_R + 5) * 2} height={(NODE_R + 5) * 2}
                                         fill="none" stroke="var(--color-nier-dark)" strokeWidth={1} />}
                                     <text y={NODE_R + 9} textAnchor="middle" fontSize={7} fill="var(--color-nier-text-dark)" fontWeight={on ? 700 : 400}>
                                         {n.title.length > 22 ? n.title.slice(0, 21) + "…" : n.title}

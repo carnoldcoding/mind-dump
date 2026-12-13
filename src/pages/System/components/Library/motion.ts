@@ -1,6 +1,6 @@
 // The Library's own motion, on GSAP so the motion switch and reduced motion
 // reach it like every other surface (spec D11, ADR-0007).
-import { useEffect, useLayoutEffect, useRef, type RefObject } from 'react';
+import { useLayoutEffect, useRef, type RefObject } from 'react';
 import gsap from 'gsap';
 import { animationsDisabled } from '../../../../utils/animations';
 
@@ -41,14 +41,4 @@ export function useShelfFlip(scope: RefObject<HTMLElement | null>, order: string
         }
         last.current = now;
     }, [scope, order]);
-}
-
-/** The pulsing square at the end of the live lifecycle bar: two steps, forever. */
-export function usePulse(target: RefObject<HTMLElement | null>, on: boolean) {
-    useEffect(() => {
-        const el = target.current;
-        if (!el || !on || animationsDisabled()) return;
-        const tween = gsap.to(el, { opacity: 0.15, duration: 0.6, ease: 'steps(1)', repeat: -1, yoyo: true });
-        return () => { tween.kill(); gsap.set(el, { clearProps: 'opacity' }); };
-    }, [target, on]);
 }

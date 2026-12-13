@@ -8,7 +8,8 @@ import { decode, fade, wipe } from '../../../../utils/motion';
 import { HoldBar } from './HoldBar';
 import { lifecycleBars, needsYou, releaseYear, type Band } from './library';
 import { keyOf, type Library } from './useLibrary';
-import { usePulse, useShelfFlip } from './motion';
+import { useShelfFlip } from './motion';
+import { usePulse } from '../../../../hooks/usePulse';
 
 const TYPE_ICON: Record<string, string> = {
     game: 'game-controller-sharp',
