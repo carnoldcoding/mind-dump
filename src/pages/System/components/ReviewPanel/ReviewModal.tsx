@@ -67,6 +67,13 @@ interface Arguments {
     setIsOpen: any;
     onReviewAdded: any;
     editingReview?: any;
+    /** The tab to open on. Applied on each open; defaults to Data. */
+    initialTab?: TabId;
+    /**
+     * With initialTab 'critique', the section to open at: it scrolls into
+     * view and its field takes focus. Applied on each open.
+     */
+    initialSection?: string;
 }
 
 const EMPTY_REVIEW: Partial<Review> = {
@@ -74,7 +81,7 @@ const EMPTY_REVIEW: Partial<Review> = {
     creator: '', genres: [], review: {} as any, rating: 0, imagePath: '', status: '',
 };
 
-export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview }: Arguments) => {
+export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, initialTab, initialSection }: Arguments) => {
     const [type, setType]               = useState<'game' | 'cinema' | 'book'>('game');
     const [review, setReview]           = useState<Partial<Review>>(EMPTY_REVIEW);
     const [creatorList, setCreatorList] = useState<string[]>([]);
@@ -98,6 +105,15 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview }:
     const [chosenTab, setChosenTab] = useState<TabId>(DEFAULT_TAB);
     const [hoveredTab, setHoveredTab] = useState<TabId | undefined>(undefined);
     const [focusedField, setFocusedField] = useState<string | null>(null);
+
+    // Read when the modal opens, not watched: a change while open must not
+    // refill the form or move the reader.
+    const initialTabRef = useRef(initialTab);
+    const initialSectionRef = useRef(initialSection);
+    initialTabRef.current = initialTab;
+    initialSectionRef.current = initialSection;
+    /** The Critique section still to focus, once its field is on screen. */
+    const pendingSection = useRef<string | null>(null);
 
     /**
      * The id of a Review this modal created, so Media stops being dead on a
@@ -199,9 +215,10 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview }:
             setCreatedId(null);
         }
 
-        // Every open starts on Data. The editor is opened from a list, so
-        // where the last Review was left says nothing about this one.
-        setChosenTab(DEFAULT_TAB);
+        // Every open starts on the tab the caller asks for, or Data. Where the
+        // last Review was left says nothing about this one.
+        setChosenTab(initialTabRef.current ?? DEFAULT_TAB);
+        pendingSection.current = initialTabRef.current === 'critique' ? initialSectionRef.current ?? null : null;
         setFocusedField(null);
         setSaveStatus('idle');
         return () => { current = false; };
@@ -482,6 +499,19 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview }:
     useEffect(() => {
         if (activeTab !== chosenTab) setChosenTab(activeTab);
     }, [activeTab, chosenTab]);
+
+    // Focus the section the caller asked for once its field is drawn. It waits
+    // for the Critique tab and for the Review's Category, which decides the
+    // sections; it runs once per open.
+    useEffect(() => {
+        const section = pendingSection.current;
+        if (!isOpen || !section || activeTab !== 'critique') return;
+        const field = panelScope.current?.querySelector<HTMLElement>(`[data-field="${section}"] textarea`);
+        if (!field) return;
+        pendingSection.current = null;
+        field.scrollIntoView?.({ block: 'nearest' });
+        field.focus({ preventScroll: true });
+    }, [isOpen, activeTab, type]);
 
     if (!isOpen) return null;
 

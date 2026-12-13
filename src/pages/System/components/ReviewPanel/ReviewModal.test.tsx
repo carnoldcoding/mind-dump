@@ -113,3 +113,92 @@ describe("ReviewModal stale copy", () => {
         vi.useRealTimers();
     });
 });
+
+// Library opens the editor where the reader pressed: a Critique chip opens it
+// on that section. Both props apply on every open, not only the first.
+describe("ReviewModal opening place", () => {
+    const nioh = makeReview("Nioh", { type: "game", status: "active", slug: "nioh" });
+    const inception = makeReview("Inception", { type: "cinema", status: "done", slug: "inception" });
+
+    beforeEach(() => {
+        vi.stubEnv("VITE_DISABLE_ANIMATIONS", "true");
+        vi.clearAllMocks();
+        cleanup();
+        mocked.getCreators.mockResolvedValue([]);
+        mocked.getReviews.mockResolvedValue([]);
+        mocked.getAudioTracks.mockResolvedValue([]);
+        mocked.getImages.mockResolvedValue([]);
+    });
+
+    const editor = (props: Partial<Parameters<typeof ReviewModal>[0]> = {}) => (
+        <ReviewModal isOpen setIsOpen={() => {}} onReviewAdded={() => {}} editingReview={nioh} {...props} />
+    );
+
+    const selectedTab = () =>
+        screen.getAllByRole("tab").find(tab => tab.getAttribute("aria-selected") === "true")?.textContent;
+
+    /** The textarea of a Critique section, found by the label drawn over it. */
+    const sectionField = (section: string) =>
+        screen.getByText(section).parentElement?.querySelector("textarea");
+
+    it("opens on Data when no tab is asked for", async () => {
+        render(editor());
+        await act(async () => {});
+        expect(selectedTab()).toBe("DATA");
+    });
+
+    it("opens on the tab it is asked for", async () => {
+        render(editor({ initialTab: "critique" }));
+        await act(async () => {});
+        expect(selectedTab()).toBe("CRITIQUE");
+        expect(screen.getByRole("tabpanel").id).toBe("review-panel-critique");
+    });
+
+    it("falls back to Data when the asked-for tab is unavailable", async () => {
+        render(editor({ editingReview: inception, initialTab: "mods" }));
+        await act(async () => {});
+        expect(selectedTab()).toBe("DATA");
+    });
+
+    it("focuses the asked-for Critique section and scrolls it into view", async () => {
+        // jsdom has no layout, so it has no scrollIntoView to spy on.
+        const scrolled: Element[] = [];
+        const before = Element.prototype.scrollIntoView;
+        Element.prototype.scrollIntoView = function (this: Element) { scrolled.push(this); };
+
+        render(editor({ initialTab: "critique", initialSection: "gameplay" }));
+        await act(async () => {});
+
+        const field = sectionField("gameplay");
+        expect(field).toBeTruthy();
+        expect(document.activeElement).toBe(field);
+        expect(scrolled).toContain(field);
+        // The focused field's hint replaces the tab's.
+        expect(screen.getByText("Records judgement on gameplay.")).toBeTruthy();
+        Element.prototype.scrollIntoView = before;
+    });
+
+    it("focuses a section that only another Category offers", async () => {
+        render(editor({ editingReview: inception, initialTab: "critique", initialSection: "casting" }));
+        await act(async () => {});
+        expect(document.activeElement).toBe(sectionField("casting"));
+    });
+
+    it("applies the tab and section again on each open", async () => {
+        const { rerender } = render(editor({ initialTab: "critique", initialSection: "story" }));
+        await act(async () => {});
+
+        // The reader moves to Data, then the editor closes.
+        fireEvent.click(screen.getByRole("tab", { name: "DATA" }));
+        await act(async () => {});
+        expect(selectedTab()).toBe("DATA");
+        rerender(editor({ isOpen: false, initialTab: "critique", initialSection: "story" }));
+        await act(async () => {});
+
+        rerender(editor({ initialTab: "critique", initialSection: "sound" }));
+        await act(async () => {});
+        expect(selectedTab()).toBe("CRITIQUE");
+        expect(document.activeElement).toBe(sectionField("sound"));
+    });
+});
+

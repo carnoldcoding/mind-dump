@@ -28,6 +28,8 @@ export const FieldRow = ({ field, onFocusField, children }: FieldRowProps) => (
         // against a selector, so a row that does not carry this is simply not
         // in the entrance rather than visibly wrong.
         data-tab-row
+        // Names the row, so the editor can find a section's field to focus.
+        data-field={field}
         className="group/row flex items-start gap-2"
         onFocusCapture={() => onFocusField(field)}
         onBlurCapture={() => onFocusField(null)}
