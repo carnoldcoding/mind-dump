@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, cleanup, act, fireEvent, waitFor } from "@testing-library/react";
 import { ReviewModal } from "./ReviewModal";
 import { makeReview } from "../../../../test/reviews";
@@ -202,3 +202,38 @@ describe("ReviewModal opening place", () => {
     });
 });
 
+// On a phone the editor is a sheet with its own action area. Deleting still
+// asks for the slug, there, before anything is removed.
+describe("ReviewModal on a phone", () => {
+    const width = window.innerWidth;
+
+    beforeEach(() => {
+        vi.stubEnv("VITE_DISABLE_ANIMATIONS", "true");
+        vi.clearAllMocks();
+        cleanup();
+        window.innerWidth = 390;
+    });
+
+    afterEach(() => {
+        window.innerWidth = width;
+    });
+
+    it("deletes only after the slug is typed in the action area", async () => {
+        mocked.deleteReview.mockResolvedValue(undefined as never);
+        await openEditor();
+
+        fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+        const confirm = screen.getByLabelText("Slug to confirm");
+
+        fireEvent.change(confirm, { target: { value: "nio" } });
+        fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+        await act(async () => {});
+        expect(mocked.deleteReview).not.toHaveBeenCalled();
+        expect(screen.getByText("Incorrect keyword")).toBeTruthy();
+
+        fireEvent.change(confirm, { target: { value: "nioh" } });
+        fireEvent.click(screen.getByRole("button", { name: "Confirm delete" }));
+        await act(async () => {});
+        expect(mocked.deleteReview).toHaveBeenCalledWith("nioh");
+    });
+});

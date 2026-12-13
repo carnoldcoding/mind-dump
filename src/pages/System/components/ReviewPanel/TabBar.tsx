@@ -1,4 +1,5 @@
 import type { Tab, TabId } from './tabs';
+import { useIsPhone } from '../../../../hooks/useIsPhone';
 
 type TabBarProps = {
     tabs: Tab[];
@@ -23,6 +24,7 @@ type TabBarProps = {
  * cursor, and a bar that claimed them would fight every field in it.
  */
 export const TabBar = ({ tabs, active, onSelect, onHover }: TabBarProps) => {
+    const phone = useIsPhone();
     const selectable = tabs.filter(tab => tab.available);
 
     /**
@@ -59,7 +61,11 @@ export const TabBar = ({ tabs, active, onSelect, onHover }: TabBarProps) => {
             aria-orientation="horizontal"
             onKeyDown={onKeyDown}
             onMouseLeave={() => onHover(undefined)}
-            className="nier-dot-pattern flex items-stretch gap-1 px-4 pt-2 shrink-0"
+            // On a phone the bar sticks to the top of the sheet's scrolling
+            // body, and each tab takes an equal share of the width.
+            className={phone
+                ? 'sticky top-0 z-10 bg-nier-100-lighter flex items-stretch gap-1 px-3 py-1.5 shrink-0'
+                : 'nier-dot-pattern flex items-stretch gap-1 px-4 pt-2 shrink-0'}
         >
             {tabs.map(tab => {
                 const isActive = tab.id === active;
@@ -82,12 +88,14 @@ export const TabBar = ({ tabs, active, onSelect, onHover }: TabBarProps) => {
                         onFocus={() => onHover(tab.id)}
                         onBlur={() => onHover(undefined)}
                         className={[
-                            'px-3 py-1 text-label uppercase tracking-widest transition-colors duration-150',
+                            phone
+                                ? 'flex-1 h-9 text-label uppercase tracking-widest transition-colors duration-150'
+                                : 'px-3 py-1 text-label uppercase tracking-widest transition-colors duration-150',
                             isActive
                                 ? 'bg-nier-dark text-nier-text-light'
-                                : 'text-nier-text-dark',
+                                : phone ? 'bg-nier-150/50 text-nier-text-dark' : 'text-nier-text-dark',
                             tab.available
-                                ? isActive ? 'cursor-default' : 'cursor-pointer hover:bg-nier-150'
+                                ? isActive ? 'cursor-default' : phone ? 'active:bg-nier-150' : 'cursor-pointer hover:bg-nier-150'
                                 // Present but inert. It keeps its slot so the
                                 // bar does not reflow when a Category changes
                                 // or the first save lands.

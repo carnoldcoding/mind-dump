@@ -4,7 +4,7 @@ import { DateField } from "../../../../components/common/DateField"
 import { MutliSelectField } from "../../../../components/common/MultiSelectField"
 import { BigTextField } from "../../../../components/common/BigTextField"
 import { ImageTextField } from "../../../../components/common/ImageTextField"
-import { useState, useEffect, useRef } from "react"
+import { useState, useEffect, useRef, type ReactNode } from "react"
 import { Button } from "../../../../components/common/Button"
 import { backend } from "../../../../api/backend"
 import { useMediaUpload } from "./useMediaUpload"
@@ -19,7 +19,7 @@ import { useRetained } from "../../../../hooks/useRetained"
 import ModModal from "./ModModal"
 import type { Mod } from "./ModModal"
 import type { AudioTrack } from "../../../../types"
-import { sectionsFor } from "../../../../utils/critique"
+import { SECTION_GLYPH, sectionsFor } from "../../../../utils/critique"
 import AudioPlayer from "../../../ReviewDetail/AudioPlayer"
 import { Modal } from "../../../../components/common/Modal"
 import { TabBar } from "./TabBar"
@@ -27,6 +27,8 @@ import { FieldRow } from "./FieldRow"
 import { DEFAULT_TAB, hintFor, resolveTab, tabsFor, type TabId } from "./tabs"
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline"
 import { cascade, domino } from "../../../../utils/motion"
+import { useIsPhone } from "../../../../hooks/useIsPhone"
+import { SheetButton } from "./SheetButton"
 
 /** A game's Genres, one field per kind, in the order the editor shows them. */
 const GAME_GENRE_FIELDS: { kind: GameGenreKind; hintKey: string; label: string }[] = [
@@ -62,6 +64,10 @@ interface BookReview   extends BaseReview<'book',   BookReviewDetails>   {}
 type Review     = GameReview | CinemaReview | BookReview;
 type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 
+/** The phone sheet's one scrolling body. On a desktop the children stand on their own. */
+const BodyScroll = ({ phone, children }: { phone: boolean; children: ReactNode }) =>
+    phone ? <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">{children}</div> : <>{children}</>;
+
 interface Arguments {
     isOpen: boolean;
     setIsOpen: any;
@@ -82,6 +88,7 @@ const EMPTY_REVIEW: Partial<Review> = {
 };
 
 export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, initialTab, initialSection }: Arguments) => {
+    const phone = useIsPhone();
     const [type, setType]               = useState<'game' | 'cinema' | 'book'>('game');
     const [review, setReview]           = useState<Partial<Review>>(EMPTY_REVIEW);
     const [creatorList, setCreatorList] = useState<string[]>([]);
@@ -515,6 +522,9 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
 
     if (!isOpen) return null;
 
+    // Upload controls: 40 px keys on a phone, for a thumb.
+    const ctl = phone ? 'h-10' : 'h-9';
+
     const saveLabel = (() => {
         if (saveStatus === 'saving')  return 'Saving…';
         if (saveStatus === 'unsaved') return 'Unsaved changes';
@@ -536,10 +546,28 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
             {/* One height whatever the section. The frame is the constant and
                 its contents change inside it, so the bar and the hint line do
                 not move under the pointer when a section is switched. */}
-            <article ref={articleScope} className="bg-nier-100-lighter relative w-full h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)] sm:max-h-[46rem] flex flex-col">
+            {/* On a phone, Modal draws a sheet and stretches this article to
+                fill it, so the article sets no height of its own. */}
+            <article ref={articleScope} className={phone
+                ? 'bg-nier-100-lighter relative w-full flex flex-col'
+                : 'bg-nier-100-lighter relative w-full h-[calc(100dvh-1rem)] sm:h-[calc(100dvh-2rem)] sm:max-h-[46rem] flex flex-col'}>
 
                 {/* Header. The section is a suffix in the reference's register:
-                    the subject, then which part of it is open. */}
+                    the subject, then which part of it is open. A phone shows
+                    the tab in the bar below, so its title strip drops it. */}
+                {phone ? (
+                    <div className="h-10 w-full bg-nier-150 flex items-center justify-between gap-2 pl-3 pr-1 flex-shrink-0 min-w-0">
+                        <h3 className="text-nier-text-dark text-label uppercase tracking-widest truncate min-w-0">
+                            <span data-modal-title>{modalTitle}</span>
+                        </h3>
+                        <button
+                            type="button"
+                            aria-label="Close"
+                            onClick={handleClose}
+                            className="w-10 h-10 flex-shrink-0 flex items-center justify-center text-label active:bg-nier-dark/15"
+                        >✕</button>
+                    </div>
+                ) : (
                 <div className="h-10 w-full bg-nier-150 flex items-center justify-between px-5 flex-shrink-0 gap-3 min-w-0">
                     <h3 className="text-nier-text-dark text-title uppercase tracking-wide truncate min-w-0">
                         <span data-modal-title>{modalTitle}</span>
@@ -554,7 +582,11 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         className="text-title leading-none cursor-pointer hover:text-nier-dark transition-colors duration-150 flex-shrink-0"
                     >×</button>
                 </div>
+                )}
 
+                {/* On a phone the tabs sit at the top of one scrolling body
+                    with the fields, so the body is the only thing that scrolls. */}
+                <BodyScroll phone={phone}>
                 <TabBar tabs={tabs} active={activeTab} onSelect={setChosenTab} onHover={setHoveredTab} />
 
                 <div
@@ -563,7 +595,9 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                     role="tabpanel"
                     id={`review-panel-${activeTab}`}
                     aria-labelledby={`review-tab-${activeTab}`}
-                    className="overflow-y-auto flex-1 px-4 py-4 flex flex-col gap-3"
+                    className={phone
+                        ? 'px-3 pt-3 pb-4 flex flex-col gap-3'
+                        : 'overflow-y-auto flex-1 px-4 py-4 flex flex-col gap-3'}
                 >
                     {activeTab === 'data' && (
                         <>
@@ -673,7 +707,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                     {activeTab === 'critique' && sectionsFor(type).map((field) => (
                         <FieldRow key={field} field={field} onFocusField={setFocusedField}>
                             <BigTextField
-                                label={field}
+                                // A phone names the section with its glyph, as the Library chips do.
+                                label={phone && SECTION_GLYPH[field] ? `${SECTION_GLYPH[field]} ${field}` : field}
                                 value={(review.review as any)?.[field] || ''}
                                 onChange={(v) => handleFieldChange(field, v)}
                             />
@@ -686,18 +721,42 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
                                     Mods{mods.length > 0 ? ` (${mods.length})` : ''}
                                 </span>
+                                {phone ? (
+                                    <SheetButton onClick={() => setModModal({})}>＋ Add</SheetButton>
+                                ) : (
                                 <button
                                     onClick={() => setModModal({})}
                                     className="text-eyebrow uppercase tracking-wide px-2 py-0.5 border border-nier-dark rounded-sm cursor-pointer hover:bg-nier-text-dark hover:text-nier-100-lighter transition-colors"
                                 >
                                     + Add
                                 </button>
+                                )}
                             </div>
                             {mods.length === 0 ? (
                                 <p data-tab-row className="text-label text-nier-text-dark/35 italic">No mods added.</p>
                             ) : (
                                 <ul className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
-                                    {mods.map((mod, i) => (
+                                    {mods.map((mod, i) => phone ? (
+                                        // No hover on a phone, so edit and remove always show.
+                                        <li key={i} data-tab-row className="flex items-center gap-2 px-2 h-14">
+                                            <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                                                <span className="text-body text-nier-text-dark truncate">{mod.name}</span>
+                                                {mod.author && <span className="text-label text-nier-text-dark/50 truncate">{mod.author}</span>}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                aria-label={`Edit ${mod.name}`}
+                                                onClick={() => setModModal({ mod, index: i })}
+                                                className="w-10 h-10 shrink-0 bg-nier-150/50 active:bg-nier-150"
+                                            >✎</button>
+                                            <button
+                                                type="button"
+                                                aria-label={`Remove ${mod.name}`}
+                                                onClick={() => setMods(prev => prev.filter((_, idx) => idx !== i))}
+                                                className="w-10 h-10 shrink-0 bg-nier-150/50 active:bg-nier-150"
+                                            >✕</button>
+                                        </li>
+                                    ) : (
                                         <li key={i} data-tab-row className="flex items-center justify-between gap-3 px-3 py-2 group hover:bg-nier-150/20 transition-colors">
                                             <div className="flex flex-col gap-0.5 min-w-0">
                                                 <span className="text-body text-nier-text-dark truncate">{mod.name}</span>
@@ -727,16 +786,26 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </span>
 
                             {images.length > 0 && (
-                                <div data-tab-row className="grid grid-cols-3 sm:grid-cols-4 gap-2">
+                                <div data-tab-row className={phone ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-3 sm:grid-cols-4 gap-2'}>
                                     {images.map(img => (
                                         <div key={img._id} className="relative group aspect-video bg-nier-150/20 overflow-hidden">
                                             <a href={img.url} target="_blank" rel="noreferrer">
                                                 <img src={img.url} alt={img.title || 'Screenshot'} className="w-full h-full object-cover" />
                                             </a>
+                                            {phone ? (
+                                                // No hover on a phone, so remove always shows.
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Remove ${img.title || 'screenshot'}`}
+                                                    onClick={() => handleImageDelete(img._id)}
+                                                    className="absolute top-0 right-0 w-7 h-7 bg-nier-dark/80 text-nier-text-light text-label flex items-center justify-center"
+                                                >✕</button>
+                                            ) : (
                                             <button
                                                 onClick={() => handleImageDelete(img._id)}
                                                 className="absolute top-1 right-1 w-5 h-5 bg-black/60 text-white text-label flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer hover:bg-red-800"
                                             >×</button>
+                                            )}
                                             {img.title && (
                                                 <div className="absolute bottom-0 left-0 right-0 bg-black/50 px-1.5 py-0.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                                     <span className="text-eyebrow text-white truncate block">{img.title}</span>
@@ -750,7 +819,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <div data-tab-row className="flex flex-col gap-1.5">
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <div
-                                        className="sm:flex-1 flex items-center gap-2 px-3 h-9 border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors"
+                                        className={`sm:flex-1 flex items-center gap-2 px-3 ${ctl} border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors`}
                                         onClick={() => imgFileInputRef.current?.click()}
                                     >
                                         <span className="text-body text-nier-text-dark/80 truncate flex-1">
@@ -765,13 +834,13 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                                 placeholder="Title (opt)"
                                                 value={imgTitle}
                                                 onChange={e => setImgTitle(e.target.value)}
-                                                className="flex-1 sm:w-36 sm:flex-none px-3 h-9 bg-nier-100-lighter border border-nier-150 text-body outline-none"
+                                                className={`flex-1 sm:w-36 sm:flex-none px-3 ${ctl} bg-nier-100-lighter border border-nier-150 text-body outline-none`}
                                             />
                                         )}
                                         <button
                                             onClick={handleImageUpload}
                                             disabled={imageUpload.uploading || !imgFiles.length}
-                                            className="px-3 h-9 text-body bg-nier-dark text-nier-text-light hover:bg-nier-text-dark cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0"
+                                            className={`px-3 ${ctl} text-body bg-nier-dark text-nier-text-light hover:bg-nier-text-dark cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0`}
                                         >
                                             {imageUpload.uploading
                                                 ? imageUpload.progress.total > 1
@@ -813,7 +882,25 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
 
                             {tracks.length > 0 && (
                                 <ul data-tab-row className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
-                                    {tracks.map((track, i) => (
+                                    {tracks.map((track, i) => phone ? (
+                                        // Two lines on a phone: the player needs the width,
+                                        // and remove always shows.
+                                        <li key={track._id} className="flex flex-col gap-1 px-2 py-1.5">
+                                            <div className="flex items-center gap-2 min-w-0">
+                                                <span className="text-label font-mono shrink-0 tabular-nums">
+                                                    {String(i + 1).padStart(2, '0')}
+                                                </span>
+                                                <span className="text-label uppercase tracking-wide text-nier-text-dark flex-1 truncate">{track.title}</span>
+                                                <button
+                                                    type="button"
+                                                    aria-label={`Remove ${track.title}`}
+                                                    onClick={() => handleAudioDelete(track._id)}
+                                                    className="w-10 h-10 shrink-0 bg-nier-150/50 active:bg-nier-150"
+                                                >✕</button>
+                                            </div>
+                                            <AudioPlayer compact src={track.url} title={track.title} index={i} />
+                                        </li>
+                                    ) : (
                                         <li key={track._id} className="flex items-center gap-3 px-3 py-2 group hover:bg-nier-150/20 transition-colors">
                                             <span className="text-eyebrow text-nier-text-dark/40 font-mono shrink-0 tabular-nums">
                                                 {String(i + 1).padStart(2, '0')}
@@ -832,7 +919,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <div data-tab-row className="flex flex-col gap-1.5">
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <div
-                                        className="sm:flex-1 flex items-center gap-2 px-3 h-9 border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors"
+                                        className={`sm:flex-1 flex items-center gap-2 px-3 ${ctl} border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors`}
                                         onClick={() => fileInputRef.current?.click()}
                                     >
                                         <span className="text-body text-nier-text-dark/80 truncate flex-1">
@@ -846,12 +933,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                             placeholder="Title"
                                             value={uploadTitle}
                                             onChange={e => setUploadTitle(e.target.value)}
-                                            className="flex-1 sm:w-36 sm:flex-none px-3 h-9 bg-nier-100-lighter border border-nier-150 text-body outline-none"
+                                            className={`flex-1 sm:w-36 sm:flex-none px-3 ${ctl} bg-nier-100-lighter border border-nier-150 text-body outline-none`}
                                         />
                                         <button
                                             onClick={handleAudioUpload}
                                             disabled={audioUpload.uploading || !uploadFile}
-                                            className="px-3 h-9 text-body bg-nier-dark text-nier-text-light hover:bg-nier-text-dark cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0"
+                                            className={`px-3 ${ctl} text-body bg-nier-dark text-nier-text-light hover:bg-nier-text-dark cursor-pointer disabled:opacity-40 disabled:cursor-default shrink-0`}
                                         >
                                             {audioUpload.uploading ? `${audioUpload.progress.filePct}%` : 'Upload'}
                                         </button>
@@ -878,11 +965,56 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         </>
                     )}
                 </div>
+                </BodyScroll>
 
                 {/* The bottom band. It describes, in the flat third person the
                     reference uses, and the actions sit at the other end of it.
                     Deleting takes the whole row: it is the one moment the band
-                    stops describing and starts asking for something. */}
+                    stops describing and starts asking for something. On a
+                    phone the band takes two rows, the line then the keys, so
+                    nothing is squeezed; the delete confirm takes all of it. */}
+                {phone ? (
+                <div className="flex flex-col gap-1.5 p-2 border-t border-nier-150 flex-shrink-0">
+                    {deleteStage === 'confirm' ? (
+                        <>
+                            <p className="text-label text-nier-text-dark/60">
+                                Type to confirm: <span className="italic">{editingReview?.slug}</span>
+                            </p>
+                            <input
+                                autoFocus
+                                aria-label="Slug to confirm"
+                                className="h-10 px-2 bg-nier-100-lighter border border-nier-150 outline-none focus:border-nier-dark text-body"
+                                type="text"
+                                value={deleteInput}
+                                onChange={(e) => { setDeleteInput(e.target.value); setDeleteError(''); }}
+                            />
+                            <div className="flex gap-1.5">
+                                <SheetButton className="flex-1" onClick={() => { setDeleteStage('idle'); setDeleteInput(''); setDeleteError(''); }}>Cancel</SheetButton>
+                                <SheetButton primary className="flex-1" onClick={handleDelete}>Confirm delete</SheetButton>
+                            </div>
+                            {deleteError && <p className="text-red-700 text-label">{deleteError}</p>}
+                        </>
+                    ) : (
+                        <>
+                            <div className="flex items-center gap-2 min-w-0">
+                                <span aria-hidden="true" className="w-1 h-4 bg-nier-dark flex-shrink-0" />
+                                <p className="text-eyebrow uppercase tracking-wide text-nier-text-dark/70 flex-1 truncate">{hint}</p>
+                                <span className={`text-label italic shrink-0 transition-opacity duration-200 ${
+                                    saveLabel ? 'opacity-100' : 'opacity-0'
+                                } ${saveStatus === 'error' ? 'text-red-700' : 'text-nier-text-dark/60'}`}>
+                                    {saveLabel ?? '—'}
+                                </span>
+                            </div>
+                            <div className="flex gap-1.5">
+                                {editingReview && (
+                                    <SheetButton className="px-4" onClick={() => setDeleteStage('confirm')}>Delete</SheetButton>
+                                )}
+                                <SheetButton primary className="flex-1" onClick={handleSave}>{editingReview ? 'Update' : 'Save'}</SheetButton>
+                            </div>
+                        </>
+                    )}
+                </div>
+                ) : (
                 <div className="flex items-center justify-between gap-4 px-5 py-3 border-t border-nier-150 flex-shrink-0 min-h-[56px]">
                     {deleteStage === 'confirm' ? (
                         <div className="flex flex-col gap-1.5 w-full">
@@ -919,6 +1051,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         </>
                     )}
                 </div>
+                )}
 
             </article>
 
