@@ -110,7 +110,7 @@ Present, in place, and unusable: `opacity-35` with `cursor-default`.
 The rule is that **an unavailable thing keeps its slot**. Removing it would
 reflow the set under the pointer and would hide that the capability exists at
 all. A dimmed thing should be able to say why it is dimmed when asked —
-`hintFor` in [`tabs.ts`](../src/pages/System/components/ReviewPanel/tabs.ts)
+`hintFor` in [`tabs.ts`](../src/pages/System/components/ReviewEditor/tabs.ts)
 carries that copy for the editor's sections.
 
 ### Caret
@@ -122,7 +122,7 @@ statement.
 Drawn with `focus-within` rather than tracked in state — it is Response, and it
 has to keep up with focus that can move mid-gesture. The margin is reserved
 whether or not the caret is showing, so nothing shifts sideways as focus
-arrives. See [`FieldRow`](../src/pages/System/components/ReviewPanel/FieldRow.tsx).
+arrives. See [`FieldRow`](../src/pages/System/components/ReviewEditor/FieldRow.tsx).
 
 ### Hint bar
 

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { invalidateReviews, useReviews, type Review } from '../../../../store/reviews';
 import { backend } from '../../../../api/backend';
 import { datesForTransition } from '../../../../utils/lifecycle';
-import type { TabId } from '../ReviewPanel/tabs';
+import type { TabId } from '../ReviewEditor/tabs';
 import {
     NO_CONTROLS,
     applyLibrary,

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Panel } from '../../../../components/common/Panel';
 import { useRevealTimeline } from '../../../../hooks/useRevealTimeline';
 import { cascade, wipe } from '../../../../utils/motion';
-import { ReviewModal } from '../ReviewPanel/ReviewModal';
+import { ReviewModal } from '../ReviewEditor/ReviewModal';
 import { invalidateReviews } from '../../../../store/reviews';
 import { Capture } from './Capture';
 import { CATEGORY_KEYS, SORTS, STAGES } from './library';

@@ -1,7 +1,7 @@
 // A Category shelf's filters, as pure functions. The desktop filter column and
 // the phone Filter sheet both read and write the shelf through these.
 import type { Review } from "../../store/reviews";
-import { toIsoDate } from "../System/components/ReviewPanel/migration";
+import { toIsoDate } from "../System/components/ReviewEditor/migration";
 import { gameGenres, movieGenres, bookGenres } from "../../utils/helpers";
 
 // The rating scale, asserted in one place. Every rating stored is between 3
