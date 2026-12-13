@@ -24,9 +24,11 @@ type Props = {
     title: string;
     index: number;
     compact?: boolean;
+    /** The phone row (spec R35): 56 px, a 44 px play key, and a progress line. */
+    phone?: boolean;
 };
 
-const AudioPlayer = ({ src, title, index, compact = false }: Props) => {
+const AudioPlayer = ({ src, title, index, compact = false, phone = false }: Props) => {
     const audioRef   = useRef<HTMLAudioElement>(null);
     const trackRef   = useRef<HTMLDivElement>(null);
     const [playing,  setPlaying]  = useState(false);
@@ -73,7 +75,8 @@ const AudioPlayer = ({ src, title, index, compact = false }: Props) => {
     const togglePlay = () => {
         const audio = audioRef.current;
         if (!audio) return;
-        playing ? audio.pause() : audio.play();
+        if (playing) audio.pause();
+        else audio.play();
     };
 
     const seekTo = (e: React.MouseEvent<HTMLDivElement>) => {
@@ -106,6 +109,32 @@ const AudioPlayer = ({ src, title, index, compact = false }: Props) => {
     };
 
     const progress = duration ? current / duration : 0;
+
+    if (phone) {
+        return (
+            <li className="flex items-center gap-3 h-14 border-b border-nier-150">
+                <audio ref={audioRef} src={src} preload="metadata" />
+                <span className="text-label tabular-nums w-6 flex-shrink-0">{String(index + 1).padStart(2, '0')}</span>
+                <button
+                    type="button"
+                    onClick={togglePlay}
+                    aria-label={playing ? `Pause ${title}` : `Play ${title}`}
+                    className={`w-11 h-11 flex-shrink-0 flex items-center justify-center ${
+                        playing ? 'bg-nier-dark text-nier-text-light' : 'border border-nier-dark active:bg-nier-150'
+                    }`}
+                >
+                    {playing ? <PauseIcon /> : <PlayIcon />}
+                </button>
+                <div className="flex-1 min-w-0 flex flex-col gap-1">
+                    <span className="text-eyebrow uppercase tracking-widest truncate">{title}</span>
+                    <span aria-hidden="true" className="relative h-1 bg-nier-150">
+                        <span className="absolute inset-y-0 left-0 bg-nier-dark" style={{ width: `${progress * 100}%` }} />
+                    </span>
+                </div>
+                <span className="font-mono text-eyebrow tabular-nums flex-shrink-0">{fmt(current)} / {fmt(duration)}</span>
+            </li>
+        );
+    }
 
     const controls = (
         <>
