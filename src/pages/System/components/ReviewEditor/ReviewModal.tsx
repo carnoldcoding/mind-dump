@@ -19,6 +19,7 @@ import { useRetained } from "../../../../hooks/useRetained"
 import ModModal from "./ModModal"
 import type { Mod } from "./ModModal"
 import type { AudioTrack } from "../../../../types"
+import type { Review as StoredReview } from "../../../../store/reviews"
 import { SECTION_GLYPH, sectionsFor } from "../../../../utils/critique"
 import AudioPlayer from "../../../ReviewDetail/AudioPlayer"
 import { Modal } from "../../../../components/common/Modal"
@@ -37,31 +38,37 @@ const GAME_GENRE_FIELDS: { kind: GameGenreKind; hintKey: string; label: string }
     { kind: 'playMode', hintKey: 'playModes', label: 'Play mode' },
 ];
 
-interface BaseReview<TType extends string, TReview> {
+/** A Critique: one written section per name the Category uses (utils/critique). */
+type Critique = Record<string, string>;
+type Category = 'game' | 'cinema' | 'book';
+
+/** The editor's form state. camelCase; the record it saves is snake_case. */
+type Review = {
     title: string;
     slug: string;
-    type: TType;
+    type: Category;
     creator: string;
     description: string;
     releaseDate: string;
     dateStarted: string;
     dateCompleted: string;
     genres: string[];
-    review: TReview;
+    review: Critique;
     rating: number;
     imagePath: string;
     status: string;
-}
+};
 
-interface GameReviewDetails   { story: string; gameplay: string; graphics: string; sound: string; }
-interface CinemaReviewDetails { story: string; cinematography: string; casting: string; sound: string; }
-interface BookReviewDetails   { story: string; world: string; characters: string; writing: string; }
+/** The stored fields the editor reads that the shared Review type leaves loose. */
+type ReviewRecord = StoredReview & {
+    description?: string;
+    developers?: string[];
+    director?: string;
+    author?: string;
+    review?: Critique;
+    mods?: Mod[];
+};
 
-interface GameReview   extends BaseReview<'game',   GameReviewDetails>   {}
-interface CinemaReview extends BaseReview<'cinema', CinemaReviewDetails> {}
-interface BookReview   extends BaseReview<'book',   BookReviewDetails>   {}
-
-type Review     = GameReview | CinemaReview | BookReview;
 type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 
 /** The phone sheet's one scrolling body. On a desktop the children stand on their own. */
@@ -70,9 +77,9 @@ const BodyScroll = ({ phone, children }: { phone: boolean; children: ReactNode }
 
 interface Arguments {
     isOpen: boolean;
-    setIsOpen: any;
-    onReviewAdded: any;
-    editingReview?: any;
+    setIsOpen: (open: boolean) => void;
+    onReviewAdded: () => void;
+    editingReview?: StoredReview | null;
     /** The tab to open on. Applied on each open; defaults to Data. */
     initialTab?: TabId;
     /**
@@ -84,12 +91,12 @@ interface Arguments {
 
 const EMPTY_REVIEW: Partial<Review> = {
     title: '', slug: '', description: '', releaseDate: '', dateStarted: '', dateCompleted: '',
-    creator: '', genres: [], review: {} as any, rating: 0, imagePath: '', status: '',
+    creator: '', genres: [], review: {}, rating: 0, imagePath: '', status: '',
 };
 
 export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, initialTab, initialSection }: Arguments) => {
     const phone = useIsPhone();
-    const [type, setType]               = useState<'game' | 'cinema' | 'book'>('game');
+    const [type, setType]               = useState<Category>('game');
     const [review, setReview]           = useState<Partial<Review>>(EMPTY_REVIEW);
     const [creatorList, setCreatorList] = useState<string[]>([]);
     const [saveStatus, setSaveStatus]   = useState<SaveStatus>('idle');
@@ -164,7 +171,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     const edited = useRef(false);
 
     // The editor's state is camelCase; the record is snake_case.
-    const fillFrom = (record: NonNullable<Arguments['editingReview']>) => {
+    const fillFrom = (stored: StoredReview) => {
+        const record = stored as ReviewRecord;
         setReview({
             title:         record.title         || '',
             slug:          record.slug          || '',
@@ -180,12 +188,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
             dateCompleted: record.date_completed || '',
             creator:       record.creator || record.developers?.[0] || record.director || record.author || '',
             genres:        record.genres        || [],
-            review:        record.review        || {} as any,
+            review:        record.review        || {},
             rating:        record.rating        || 0,
             imagePath:     record.image_path    || '',
             status:        record.status        || '',
         });
-        setType(record.type || 'game');
+        setType((record.type || 'game') as Category);
         setMods(record.mods ?? []);
     };
 
@@ -337,21 +345,21 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     };
 
     // ── Field handlers ───────────────────────────────────────────────
-    const handleFieldChange = (field: string, value: any) => {
+    const handleFieldChange = (field: string, value: string | number | string[]) => {
         edited.current = true;
         const previousStatus = review.status;
 
         if (sectionsFor(type).includes(field)) {
             setReview(prev => ({
                 ...prev,
-                review: { ...(prev.review as any), [field]: value },
+                review: { ...prev.review, [field]: value as string },
             }));
             return;
         }
 
         // Auto-generate slug from title (until user edits slug manually)
         if (field === 'title' && !slugManual) {
-            setReview(prev => ({ ...prev, title: value, slug: generateSlug(value) }));
+            setReview(prev => ({ ...prev, title: value as string, slug: generateSlug(value as string) }));
             return;
         }
 
@@ -359,10 +367,10 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
         // the Backlog's status control applies it too, and it used to be
         // written out at both.
         if (field === 'status') {
-            const stamped = datesForTransition(previousStatus, value);
+            const stamped = datesForTransition(previousStatus, value as string);
             setReview(prev => ({
                 ...prev,
-                status: value,
+                status: value as string,
                 // The editor's state is camelCase; the record is snake_case.
                 // Keyed on the field's PRESENCE, not its truth: un-starting
                 // returns date_started: '' to clear it, and a truthiness guard
@@ -383,10 +391,10 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     };
 
     const handleTypeChange = (newType: string) => {
-        const t = newType as 'game' | 'cinema' | 'book';
+        const t = newType as Category;
         edited.current = true;
         setType(t);
-        const reviewDefaults: Record<'game' | 'cinema' | 'book', any> = {
+        const reviewDefaults: Record<Category, Critique> = {
             game:   { story: '', gameplay: '', graphics: '', sound: '' },
             cinema: { story: '', cinematography: '', casting: '', sound: '' },
             book:   { story: '', world: '', characters: '', writing: '' },
@@ -709,7 +717,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <BigTextField
                                 // A phone names the section with its glyph, as the Library chips do.
                                 label={phone && SECTION_GLYPH[field] ? `${SECTION_GLYPH[field]} ${field}` : field}
-                                value={(review.review as any)?.[field] || ''}
+                                value={review.review?.[field] || ''}
                                 onChange={(v) => handleFieldChange(field, v)}
                             />
                         </FieldRow>

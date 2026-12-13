@@ -4,7 +4,7 @@ import { RouterProvider, createMemoryRouter, useLocation } from "react-router";
 import Layout from "../layout/Layout";
 import Now from "../../pages/Now";
 import { backend } from "../../api/backend";
-import { resetReviewsStore } from "../../store/reviews";
+import { resetReviewsStore, type Review } from "../../store/reviews";
 import { resetSearchHistoryState } from "./useSearch";
 import { TrustedDeviceProvider } from "../../context/TrustedDeviceContext";
 import { PhoneScreen, PublicBar } from "../phone";
@@ -270,7 +270,7 @@ describe("results", () => {
     // "have I already added that?" with a confident no before the collection
     // has arrived is the wrong answer (story 16).
     it("does not claim nothing matches while the collection is still loading", async () => {
-        let release: (value: unknown[]) => void = () => {};
+        let release: (value: Review[]) => void = () => {};
         mocked.getReviews.mockReturnValue(new Promise(resolve => { release = resolve; }));
 
         await renderApp();
