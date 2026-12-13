@@ -5,6 +5,9 @@ import { backend } from "../../../../api/backend";
 import { errorText } from "../Finances/errorText";
 import { NumberField } from "./fields";
 import { Frame, ListRow, PaneTitle, Stat, Stats, Stepper } from "./frame";
+import type { BodyView } from "./frame";
+import { BodySplit } from "./PhoneSplit";
+import type { TabProps } from "./PhoneSplit";
 import { BOUND, EYEBROW } from "./frameStyle";
 import { GLYPH, RULE_GLYPH, TREND_GLYPH } from "./glyphs";
 import { Chip, GlyphButton } from "./marks";
@@ -14,10 +17,8 @@ import type { Range } from "./progress";
 import { fieldsFromSet, valuesFromFields } from "./session";
 import type { SetFields } from "./session";
 import { RULE_LABEL, describeSet, formatLb, longDate, shortDate, signedLb, valueText } from "./text";
-import type { Ready } from "./TodayTab";
+import type { ViewProps } from "./TodayTab";
 import type { BodySummary, GridWeek, LoggedSet, Movement, MovementStats, Point, Session, SetValues, WeighIn } from "../../../../types/body";
-
-type Props = { data: Ready; onChanged: () => Promise<void> | void };
 
 const DASH = "—";
 const count = (c: { done: number; planned: number }) => `${c.done} / ${c.planned}`;
@@ -27,7 +28,19 @@ const lb = (n: number | null) => (n == null ? DASH : n.toFixed(1));
 // Today: a list of what can be looked at — the Phase as a whole, the weeks,
 // the bodyweight, then each Movement — and a pane that shows the selected one.
 // Every number is the server's (ADR-0013); this view only lays them out.
-const ProgressTab = ({ data, onChanged }: Props) => {
+const ProgressTab = (props: ViewProps) => {
+    const view = useProgressView(props);
+    return <Frame id="progress" label="Progress" {...view} wide />;
+};
+
+/** The same view on a phone, in a Split (spec R43). */
+export const ProgressPhone = ({ tab, onTab, ...props }: ViewProps & TabProps) => {
+    const view = useProgressView(props);
+    return <BodySplit view={view} tab={tab} onTab={onTab} />;
+};
+
+/** Progress's state, writes, list and pane; the desktop and the phone lay it out. */
+function useProgressView({ data, onChanged }: ViewProps): BodyView {
     const { summary, plan, movements, sessions, weighins, today } = data;
     const [selected, setSelected] = useState<string>(OVERVIEW);
     const [error, setError] = useState("");
@@ -51,83 +64,78 @@ const ProgressTab = ({ data, onChanged }: Props) => {
         }
     };
 
-    return (
-        <Frame
-            id="progress"
-            label="Progress"
-            title="Progress"
-            aside={plan.phase.name}
-            selected={selected}
-            paneKey={selected}
-            hint={progressHint(selected, movement)}
-            error={error}
-            wide
-            list={
-                <>
-                    <ListRow id={OVERVIEW} name="Overview" glyph="" selected={selected === OVERVIEW} onSelect={select} />
-                    <ListRow
-                        id={WEEKS}
-                        name="Weeks"
-                        glyph=""
-                        value={week ? `${week.workouts.filter(w => w.done).length} / ${week.workouts.length}` : DASH}
-                        valueLabel="Workouts done this week"
-                        selected={selected === WEEKS}
-                        onSelect={select}
-                    />
-                    <ListRow
-                        id={WEIGHT}
-                        name="Weight"
-                        glyph=""
-                        value={summary.weight.average != null ? formatLb(summary.weight.average) : DASH}
-                        selected={selected === WEIGHT}
-                        onSelect={select}
-                    />
-                    {order.map(m => {
-                        const stats = summary.bests[m._id];
-                        const last = stats?.series[stats.series.length - 1];
-                        const record = Boolean(last && stats.records.includes(last.date));
-                        return (
-                            <ListRow
-                                key={m._id}
-                                id={m._id}
-                                testId={`movement-${m.name}`}
-                                name={m.name}
-                                glyph={record ? GLYPH.done : GLYPH.open}
-                                value={stats?.best ? valueText(m, stats.best.value) : DASH}
-                                mid={stats?.trend && (
-                                    <span data-testid="trend" aria-label={`Trend: ${stats.trend}`} className="text-label shrink-0 order-last w-4 text-center">
-                                        {TREND_GLYPH[stats.trend]}
-                                    </span>
-                                )}
-                                selected={selected === m._id}
-                                onSelect={select}
-                            />
-                        );
-                    })}
-                </>
-            }
-            pane={
-                <>
-                    {selected === OVERVIEW && <OverviewPane summary={summary} movements={movements} onSelect={select} />}
-                    {selected === WEEKS && <WeeksPane summary={summary} today={today} />}
-                    {selected === WEIGHT && (
-                        <WeightPane weight={summary.weight} weighins={weighins} today={today} onRemove={date => act(() => backend.removeBodyWeighIn(date))} />
-                    )}
-                    {movement && (
-                        <MovementPane
-                            movement={movement}
-                            stats={summary.bests[movement._id]}
-                            sessions={sessions}
-                            onSave={(session, set, values) => act(() => backend.updateBodySet(session._id, set.id, values))}
-                            onRemove={(session, set) => act(() => backend.removeBodySet(session._id, set.id))}
-                            onError={setError}
+    return {
+        title: "Progress",
+        aside: plan.phase.name,
+        selected,
+        paneKey: selected,
+        hint: progressHint(selected, movement),
+        error,
+        list: (
+            <>
+                <ListRow id={OVERVIEW} name="Overview" glyph="" selected={selected === OVERVIEW} onSelect={select} />
+                <ListRow
+                    id={WEEKS}
+                    name="Weeks"
+                    glyph=""
+                    value={week ? `${week.workouts.filter(w => w.done).length} / ${week.workouts.length}` : DASH}
+                    valueLabel="Workouts done this week"
+                    selected={selected === WEEKS}
+                    onSelect={select}
+                />
+                <ListRow
+                    id={WEIGHT}
+                    name="Weight"
+                    glyph=""
+                    value={summary.weight.average != null ? formatLb(summary.weight.average) : DASH}
+                    selected={selected === WEIGHT}
+                    onSelect={select}
+                />
+                {order.map(m => {
+                    const stats = summary.bests[m._id];
+                    const last = stats?.series[stats.series.length - 1];
+                    const record = Boolean(last && stats.records.includes(last.date));
+                    return (
+                        <ListRow
+                            key={m._id}
+                            id={m._id}
+                            testId={`movement-${m.name}`}
+                            name={m.name}
+                            glyph={record ? GLYPH.done : GLYPH.open}
+                            value={stats?.best ? valueText(m, stats.best.value) : DASH}
+                            mid={stats?.trend && (
+                                <span data-testid="trend" aria-label={`Trend: ${stats.trend}`} className="text-label shrink-0 order-last w-4 text-center">
+                                    {TREND_GLYPH[stats.trend]}
+                                </span>
+                            )}
+                            selected={selected === m._id}
+                            onSelect={select}
                         />
-                    )}
-                </>
-            }
-        />
-    );
-};
+                    );
+                })}
+            </>
+        ),
+        pane: (
+            <>
+                {selected === OVERVIEW && <OverviewPane summary={summary} movements={movements} onSelect={select} />}
+                {selected === WEEKS && <WeeksPane summary={summary} today={today} />}
+                {selected === WEIGHT && (
+                    <WeightPane weight={summary.weight} weighins={weighins} today={today} onRemove={date => act(() => backend.removeBodyWeighIn(date))} />
+                )}
+                {movement && (
+                    <MovementPane
+                        movement={movement}
+                        stats={summary.bests[movement._id]}
+                        sessions={sessions}
+                        onSave={(session, set, values) => act(() => backend.updateBodySet(session._id, set.id, values))}
+                        onRemove={(session, set) => act(() => backend.removeBodySet(session._id, set.id))}
+                        onError={setError}
+                    />
+                )}
+            </>
+        ),
+    };
+}
 
 const DAY_LETTERS = ["M", "T", "W", "T", "F", "S", "S"];
 
