@@ -128,13 +128,14 @@ const Annotation = ({ label, name, detail }: {
 );
 
 /**
- * The Review page. A phone gets its own screen (spec R35, D2), keyed on the
- * slug so a move to another Review reads that one afresh.
+ * The Review page. A phone gets its own screen (spec R35, D2). Both are keyed
+ * on the slug: the route stays mounted when Search opens another Review, and
+ * the record is read on mount, so a new key is what reads the new one.
  */
 const ReviewDetail = () => {
     const phone = useIsPhone();
     const { slug } = useParams<{ category: string; slug: string }>();
-    return phone ? <PhoneReviewDetail key={slug} /> : <DesktopReviewDetail />;
+    return phone ? <PhoneReviewDetail key={slug} /> : <DesktopReviewDetail key={slug} />;
 };
 
 const DesktopReviewDetail = () => {

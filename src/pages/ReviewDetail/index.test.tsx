@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render, screen, cleanup, act } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router";
+import { MemoryRouter, Route, Routes, RouterProvider, createMemoryRouter } from "react-router";
 import ReviewDetail from "./index";
 import { backend } from "../../api/backend";
 import { BootSequenceProvider } from "../../context/BootSequenceContext";
@@ -130,5 +130,30 @@ describe("a finished Review's page", () => {
         expect(tab("Gameplay")).toBeDefined();
         // Still self-hiding the ones with nothing in them.
         expect(screen.queryByRole("button", { name: /graphics/i })).toBeNull();
+    });
+});
+
+// Search opens a Review from another Review's page. The route stays mounted
+// across the move, so the page must follow the slug, not read once on mount.
+describe("the desktop Review page", () => {
+    it("reads the new Review when the address moves to another one", async () => {
+        mocked.getReviews.mockResolvedValue([review()]);
+        const router = createMemoryRouter(
+            [{ path: "/:category/:slug", element: <ReviewDetail /> }],
+            { initialEntries: ["/games/nioh-3"] },
+        );
+        render(
+            <BootSequenceProvider>
+                <RouterProvider router={router} />
+            </BootSequenceProvider>,
+        );
+        await flushBoot();
+        await screen.findByRole("heading", { level: 3, name: "Nioh 3" });
+
+        mocked.getReviews.mockResolvedValue([review({ _id: "id-2", slug: "ico", title: "Ico" })]);
+        await act(async () => { await router.navigate("/games/ico"); });
+
+        expect(await screen.findByRole("heading", { level: 3, name: "Ico" })).toBeDefined();
+        expect(screen.queryByRole("heading", { level: 3, name: "Nioh 3" })).toBeNull();
     });
 });
