@@ -59,10 +59,10 @@ const ModModal = ({ open, mod, onSave, onClose }: Props) => {
 
     const fields = (
         <>
-            <TextField label="Mod Name" value={name}   onChange={setName} />
-            <TextField label="Author"   value={author} onChange={setAuthor} />
-            <TextField label="URL"      value={url}    onChange={setUrl} />
-            <BigTextField label="Notes" value={notes}  onChange={setNotes} />
+            <TextField plain label="Mod Name" value={name}   onChange={setName} />
+            <TextField plain label="Author"   value={author} onChange={setAuthor} />
+            <TextField plain label="URL"      value={url}    onChange={setUrl} />
+            <BigTextField plain label="Notes" value={notes}  onChange={setNotes} />
 
             {error && <p className="text-red-800 text-body">{error}</p>}
         </>

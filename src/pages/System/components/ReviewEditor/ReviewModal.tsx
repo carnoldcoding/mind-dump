@@ -610,7 +610,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                     {activeTab === 'data' && (
                         <>
                             <FieldRow field="title" onFocusField={setFocusedField}>
-                                <TextField
+                                <TextField plain
                                     label="Title"
                                     value={review.title || ''}
                                     onChange={(v: string) => handleFieldChange('title', v)}
@@ -618,7 +618,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="slug" onFocusField={setFocusedField}>
-                                <TextField label="Slug" value={review.slug || ''} onChange={handleSlugChange} />
+                                <TextField plain label="Slug" value={review.slug || ''} onChange={handleSlugChange} />
                                 {!slugManual && review.slug && (
                                     <p className="text-label text-nier-text-dark/40 px-1 leading-none pt-0.5">auto-generated</p>
                                 )}
@@ -636,7 +636,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="creator" onFocusField={setFocusedField}>
-                                <TextField
+                                <TextField plain
                                     label="Creator"
                                     value={review.creator || ''}
                                     autofillData={creatorList}
@@ -653,7 +653,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="rating" onFocusField={setFocusedField}>
-                                <NumTextField
+                                <NumTextField plain
                                     label="Rating"
                                     value={review.rating?.toString() || ''}
                                     onChange={(v) => handleFieldChange('rating', v)}
@@ -692,7 +692,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             )}
 
                             <FieldRow field="imagePath" onFocusField={setFocusedField}>
-                                <ImageTextField
+                                <ImageTextField plain
                                     label="Image Path"
                                     value={review.imagePath || ''}
                                     onChange={(v) => handleFieldChange('imagePath', v)}
@@ -700,7 +700,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="description" onFocusField={setFocusedField}>
-                                <TextField
+                                <TextField plain
                                     label="Description"
                                     value={review.description || ''}
                                     onChange={(v: string) => handleFieldChange('description', v)}
@@ -714,7 +714,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         marks a section absent. See CONTEXT.md. */}
                     {activeTab === 'critique' && sectionsFor(type).map((field) => (
                         <FieldRow key={field} field={field} onFocusField={setFocusedField}>
-                            <BigTextField
+                            <BigTextField plain
                                 // A phone names the section with its glyph, as the Library chips do.
                                 label={phone && SECTION_GLYPH[field] ? `${SECTION_GLYPH[field]} ${field}` : field}
                                 value={review.review?.[field] || ''}
@@ -839,6 +839,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                         {imgFiles.length <= 1 && (
                                             <input
                                                 type="text"
+                                                spellCheck={false}
+                                                autoCorrect="off"
                                                 placeholder="Title (opt)"
                                                 value={imgTitle}
                                                 onChange={e => setImgTitle(e.target.value)}
@@ -938,6 +940,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                     <div className="flex gap-2">
                                         <input
                                             type="text"
+                                            spellCheck={false}
+                                            autoCorrect="off"
                                             placeholder="Title"
                                             value={uploadTitle}
                                             onChange={e => setUploadTitle(e.target.value)}
@@ -991,6 +995,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <input
                                 autoFocus
                                 aria-label="Slug to confirm"
+                                spellCheck={false}
+                                autoCorrect="off"
                                 className="h-10 px-2 bg-nier-100-lighter border border-nier-150 outline-none focus:border-nier-dark text-body"
                                 type="text"
                                 value={deleteInput}
@@ -1032,6 +1038,9 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <div className="flex gap-2 items-center">
                                 <input
                                     autoFocus
+                                    aria-label="Slug to confirm"
+                                    spellCheck={false}
+                                    autoCorrect="off"
                                     className="focus:outline focus:border-nier-dark border border-nier-150 flex-1 px-2 py-2 text-body bg-nier-100-lighter"
                                     type="text"
                                     value={deleteInput}
