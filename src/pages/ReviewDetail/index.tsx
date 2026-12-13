@@ -1,11 +1,8 @@
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState } from "react";
 import { useNavigate, useLocation } from "react-router";
 import { useParams } from "react-router";
 import PageHeader from "../../components/common/PageHeader";
-import { backend } from "../../api/backend";
-import { normaliseReview } from "../../store/reviews";
 import Loader from "../../components/common/Loader";
-import type { AudioTrack } from "../../types";
 import AudioPlayer from "./AudioPlayer";
 import { useStageState } from "../../context/BootSequenceContext";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
@@ -20,25 +17,15 @@ import { ReviewCover } from "../../components/review/ReviewCover";
 // which marks a Review with the sections it has written, so a section looks
 // the same wherever it is named.
 import { SECTION_GLYPH, writtenSections } from "../../utils/critique";
-type Mod = { name: string; author?: string; url?: string; notes?: string };
+import { useIsPhone } from "../../hooks/useIsPhone";
+import { creatorOf, reviewPropMap, useReviewRecord } from "./useReviewRecord";
+import { PhoneReviewDetail } from "./Phone";
 
 const TYPE_ICON: Record<string, string> = {
     game:   'game-controller-sharp',
     cinema: 'videocam-sharp',
     book:   'book-sharp',
 };
-
-const reviewPropMap = {
-    story:          'Story',
-    gameplay:       'Gameplay',
-    graphics:       'Graphics',
-    sound:          'Sound',
-    world:          'World',
-    characters:     'Characters',
-    writing:        'Writing',
-    cinematography: 'Cinematography',
-    casting:        'Casting',
-} as const;
 
 // How long after the panel starts Cascading the critique section reveals, in
 // seconds. The tab strip above the section gets its Cascade beat about half a
@@ -140,7 +127,17 @@ const Annotation = ({ label, name, detail }: {
     </div>
 );
 
+/**
+ * The Review page. A phone gets its own screen (spec R35, D2), keyed on the
+ * slug so a move to another Review reads that one afresh.
+ */
 const ReviewDetail = () => {
+    const phone = useIsPhone();
+    const { slug } = useParams<{ category: string; slug: string }>();
+    return phone ? <PhoneReviewDetail key={slug} /> : <DesktopReviewDetail />;
+};
+
+const DesktopReviewDetail = () => {
     const navigate  = useNavigate();
     const location  = useLocation();
     // See Search/index.tsx — waits for the boot sequence's 'header' stage
@@ -148,19 +145,14 @@ const ReviewDetail = () => {
     // after that.
     const { active: contentActive } = useStageState('header');
 
-    const [loading,   setLoading]   = useState<boolean>(false);
-    const [error,     setError]     = useState<string | null>(null);
-    const [data,      setData]      = useState<any>(null);
     const [selectedTab, setSelectedTab] = useState<string>('');
-    const [mods,        setMods]        = useState<Mod[]>([]);
-    const [tracks,      setTracks]      = useState<AudioTrack[]>([]);
-    const [screenshots, setScreenshots] = useState<{ _id: string; url: string; title?: string }[]>([]);
     const [selectedImg, setSelectedImg] = useState<{ url: string; title?: string } | null>(null);
     // Held so the lightbox can play its exit over the screenshot it was
     // showing rather than over an empty frame — see useRetained.
     const shownImg = useRetained(selectedImg);
     const [parent]                  = useState(location.pathname.split('/')[1]);
     const { slug }                  = useParams<{ category: string; slug: string }>();
+    const { loading, error, data, mods, tracks, screenshots } = useReviewRecord(slug);
     // The same entrance the grid panel uses: the frame wipes in and its
     // header follows a beat behind. The Panel is keyed on `slug`, so moving
     // between reviews remounts it and the timeline is built afresh — that is
@@ -241,39 +233,6 @@ const ReviewDetail = () => {
     const handleClose   = () => navigate(`/${parent}`);
     const filterByGenre = (genre: string) => navigate(`/${parent}?genre=${genre}`);
 
-    useEffect(() => {
-        if (!slug) return;
-        const fetchPost = async () => {
-            try {
-                setLoading(true);
-                setError(null);
-                const d = await backend.getReviews({ slug });
-                // This page is the one surface that does not read the shared
-                // collection — it fetches its own record by slug — so the
-                // store's coercion never touches it and it applies the same
-                // one itself. Without this, `rating` here is whatever the API
-                // sent, which for most records is a string.
-                setData(d[0] ? normaliseReview(d[0]) : d[0]);
-            } catch {
-                setError('Network error');
-            } finally {
-                setLoading(false);
-            }
-        };
-        fetchPost();
-    }, []);
-
-    // Load mods once data lands, then fetch audio tracks. The active tab is not
-    // set here — it is derived in render from the record itself (see `firstTab`).
-    useEffect(() => {
-        if (!data) return;
-        setMods(data.mods ?? []);
-
-        backend.getAudioTracks(data._id).then(setTracks).catch(() => { /* network error */ });
-        backend.getImages(data._id, 'screenshot').then(setScreenshots).catch(() => { /* network error */ });
-    }, [data]);
-
-
     // Deliberately still a gate, where Now and Review's are gone.
     //
     // Those two draw a surface whose identity is known before the fetch — the
@@ -290,7 +249,7 @@ const ReviewDetail = () => {
     if (error)   return <div className="mt-5">Error: {error}</div>;
     if (!data)   return null;
 
-    const creator = data.creator || data.director || data.author || data.developers?.[0] || '—';
+    const creator = creatorOf(data);
     // The sections that were written, in the order the Category lists them
     // rather than alphabetically. `writtenSections` is the one place that
     // decides what "written" means; this page used to answer it twice, in two
