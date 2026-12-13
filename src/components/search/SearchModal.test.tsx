@@ -468,6 +468,20 @@ describe("on a phone", () => {
         expect(url()).toBe("/games?search");
     });
 
+    // iOS Safari raises the keyboard only for a focus made inside the tap
+    // itself. The field mounts later, so the tap focuses a text input at once
+    // and the field takes the focus over when it attaches.
+    it("puts focus in a text input inside the tap, then in the field", async () => {
+        await renderPhone(["/games"]);
+        // A bare dispatch, not fireEvent: testing-library wraps fireEvent in
+        // act, which renders before it returns. A real tap does not wait for
+        // React, so what holds focus when the handler returns is what counts.
+        screen.getByRole("button", { name: "Search" }).dispatchEvent(new MouseEvent("click", { bubbles: true }));
+        expect(document.activeElement?.tagName).toBe("INPUT");
+        await act(async () => {});
+        expect(document.activeElement).toBe(screen.getByLabelText("Search Reviews"));
+    });
+
     it("returns to the page it opened from when ✕ is pressed", async () => {
         const { router } = await renderPhone(["/", "/games"]);
         await pressSearchKey();

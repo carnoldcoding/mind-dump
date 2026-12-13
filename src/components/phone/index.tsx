@@ -4,6 +4,7 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { OPENED_FROM_SYSTEM_HOME } from './systemHome';
+import { raiseKeyboard } from './keyboard';
 import { navItems } from '../layout/NavItems';
 import { useTrustedDevice } from '../../context/trustedDevice';
 import { useReviews } from '../../store/reviews';
@@ -87,7 +88,7 @@ export const PublicBar = ({ title, sub, back }: { title: ReactNode; sub?: ReactN
                         <span aria-hidden="true" className="flex flex-col gap-1">{[0, 1, 2].map(i => <span key={i} className="w-5 h-0.5 bg-nier-dark block" />)}</span>
                     </BarKey>
                 )}
-                right={<BarKey label="Search" onClick={search.open}><SearchGlyph /></BarKey>}
+                right={<BarKey label="Search" onClick={() => { raiseKeyboard(); search.open(); }}><SearchGlyph /></BarKey>}
             />
             {menu && <PhoneMenu onClose={() => setMenu(false)} />}
         </>
