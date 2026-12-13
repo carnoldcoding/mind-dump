@@ -5,6 +5,8 @@ type FieldRowProps = {
     field: string;
     onFocusField: (field: string | null) => void;
     children: ReactNode;
+    /** Layout classes for the row, such as a column span. */
+    className?: string;
 };
 
 /**
@@ -22,7 +24,7 @@ type FieldRowProps = {
  * Every row reserves the caret's width whether or not it is showing, so a row
  * does not shift sideways as focus arrives.
  */
-export const FieldRow = ({ field, onFocusField, children }: FieldRowProps) => (
+export const FieldRow = ({ field, onFocusField, children, className = '' }: FieldRowProps) => (
     <div
         // How the section's entrance addresses its rows. The timeline is built
         // against a selector, so a row that does not carry this is simply not
@@ -30,7 +32,7 @@ export const FieldRow = ({ field, onFocusField, children }: FieldRowProps) => (
         data-tab-row
         // Names the row, so the editor can find a section's field to focus.
         data-field={field}
-        className="group/row flex items-start gap-2"
+        className={`group/row flex items-start gap-2 ${className}`}
         onFocusCapture={() => onFocusField(field)}
         onBlurCapture={() => onFocusField(null)}
     >

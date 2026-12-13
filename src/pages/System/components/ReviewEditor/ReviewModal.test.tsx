@@ -135,12 +135,14 @@ describe("ReviewModal opening place", () => {
         <ReviewModal isOpen setIsOpen={() => {}} onReviewAdded={() => {}} editingReview={nioh} {...props} />
     );
 
+    // The tab's label, without the count a tab can carry after it.
     const selectedTab = () =>
-        screen.getAllByRole("tab").find(tab => tab.getAttribute("aria-selected") === "true")?.textContent;
+        screen.getAllByRole("tab").find(tab => tab.getAttribute("aria-selected") === "true")?.firstChild?.textContent;
 
     /** The textarea of a Critique section, found by the label drawn over it. */
+    // By the row's field name: the Dossier's chips carry the section's name too.
     const sectionField = (section: string) =>
-        screen.getByText(section).parentElement?.querySelector("textarea");
+        document.querySelector<HTMLTextAreaElement>(`[data-field="${section}"] textarea`);
 
     it("opens on Data when no tab is asked for", async () => {
         render(editor());
