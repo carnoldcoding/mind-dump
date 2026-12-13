@@ -72,7 +72,6 @@ type ReviewRecord = StoredReview & {
 
 type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 
-/** The phone sheet's one scrolling body. On a desktop the children stand on their own. */
 
 interface Arguments {
     isOpen: boolean;
@@ -488,14 +487,16 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     const writtenCount = sections.filter(section => review.review?.[section]?.trim()).length;
     const openSection = (section: string) => {
         pendingSection.current = section;
+        // A tap may never send mouseleave, so the chip's hint goes with the press.
+        setDossierHint(null);
         setChosenTab('critique');
         setSectionAsks(n => n + 1);
     };
 
-    // The rows of whichever section is open arrive one after another. Rebuilt
-    // on the tab, which is what replays it — a different section is a different
-    // entrance. The panel carries data-reveal-own, so the article Cascade below
-    // steps over it and leaves this Domino to run on tab switches.
+    // The open tab's form steps in. Rebuilt on the tab, which is what replays
+    // it: a different section is a different entrance. The panel and the
+    // Dossier carry data-reveal-own, so the article Cascade below steps over
+    // them and leaves each to run its own timeline.
     //
     // `ready` is true rather than gated on the boot signal: the modal is not
     // part of the page's reveal, and Modal has already played it in.
@@ -613,7 +614,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                     the tab divider scrolls. */}
                 <div className={phone ? 'flex-1 min-h-0 flex flex-col' : 'flex-1 min-h-0 grid grid-cols-[15rem_minmax(0,1fr)]'}>
                 <div className={phone
-                    ? 'h-[30%] flex-shrink-0 overflow-hidden p-3 bg-nier-100'
+                    ? 'h-[calc((100dvh-3rem)*0.3)] flex-shrink-0 overflow-hidden p-3 bg-nier-100'
                     : 'overflow-y-auto p-4 bg-nier-150/30 border-r border-nier-150'}>
                     <Dossier
                         title={review.title || ''}
@@ -629,6 +630,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         onSection={openSection}
                         onHint={setDossierHint}
                         small={phone}
+                        typingTitle={focusedField === 'title'}
                     />
                 </div>
                 <div className="flex-1 min-h-0 flex flex-col">
@@ -775,7 +777,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
 
                     {activeTab === 'mods' && (
                         <>
-                            <div data-tab-row className="flex items-center justify-between">
+                            <div className="flex items-center justify-between">
                                 <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
                                     Mods{mods.length > 0 ? ` (${mods.length})` : ''}
                                 </span>
@@ -791,12 +793,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 )}
                             </div>
                             {mods.length === 0 ? (
-                                <p data-tab-row className="text-label text-nier-text-dark/35 italic">No mods added.</p>
+                                <p className="text-label text-nier-text-dark/35 italic">No mods added.</p>
                             ) : (
                                 <ul className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
                                     {mods.map((mod, i) => phone ? (
                                         // No hover on a phone, so edit and remove always show.
-                                        <li key={i} data-tab-row className="flex items-center gap-2 px-2 h-14">
+                                        <li key={i} className="flex items-center gap-2 px-2 h-14">
                                             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                                                 <span className="text-body text-nier-text-dark truncate">{mod.name}</span>
                                                 {mod.author && <span className="text-label text-nier-text-dark/50 truncate">{mod.author}</span>}
@@ -815,7 +817,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                             >✕</button>
                                         </li>
                                     ) : (
-                                        <li key={i} data-tab-row className="flex items-center justify-between gap-3 px-3 py-2 group hover:bg-nier-150/20 transition-colors">
+                                        <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 group hover:bg-nier-150/20 transition-colors">
                                             <div className="flex flex-col gap-0.5 min-w-0">
                                                 <span className="text-body text-nier-text-dark truncate">{mod.name}</span>
                                                 {mod.author && <span className="text-label text-nier-text-dark/50">{mod.author}</span>}
@@ -839,12 +841,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
 
                     {activeTab === 'media' && (
                         <>
-                            <span data-tab-row className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
+                            <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
                                 Screenshots{images.length > 0 ? ` (${images.length})` : ''}
                             </span>
 
                             {images.length > 0 && (
-                                <div data-tab-row className={phone ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-3 sm:grid-cols-4 gap-2'}>
+                                <div className={phone ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-3 sm:grid-cols-4 gap-2'}>
                                     {images.map(img => (
                                         <div key={img._id} className="relative group aspect-video bg-nier-150/20 overflow-hidden">
                                             <a href={img.url} target="_blank" rel="noreferrer">
@@ -874,7 +876,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 </div>
                             )}
 
-                            <div data-tab-row className="flex flex-col gap-1.5">
+                            <div className="flex flex-col gap-1.5">
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <div
                                         className={`sm:flex-1 flex items-center gap-2 px-3 ${ctl} border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors`}
@@ -936,12 +938,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 />
                             </div>
 
-                            <span data-tab-row className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50 border-t border-nier-150 pt-4">
+                            <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50 border-t border-nier-150 pt-4">
                                 Soundtrack{tracks.length > 0 ? ` (${tracks.length})` : ''}
                             </span>
 
                             {tracks.length > 0 && (
-                                <ul data-tab-row className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
+                                <ul className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
                                     {tracks.map((track, i) => phone ? (
                                         // Two lines on a phone: the player needs the width,
                                         // and remove always shows.
@@ -976,7 +978,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 </ul>
                             )}
 
-                            <div data-tab-row className="flex flex-col gap-1.5">
+                            <div className="flex flex-col gap-1.5">
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <div
                                         className={`sm:flex-1 flex items-center gap-2 px-3 ${ctl} border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors`}

@@ -32,6 +32,8 @@ type Props = {
     onHint?: (text: string | null) => void;
     /** The phone's band: smaller, chips in one sideways row, no readouts. */
     small?: boolean;
+    /** True while the Title field has focus. */
+    typingTitle?: boolean;
 };
 
 const Dots = ({ k, v }: { k: string; v: number }) => (
@@ -42,21 +44,29 @@ const Dots = ({ k, v }: { k: string; v: number }) => (
     </div>
 );
 
-/** The title as typed, held back until typing stops, so it does not decode on every key. */
-const useSettledTitle = (title: string) => {
+/**
+ * The title as typed, held back while the Title field has focus until typing
+ * stops, so it does not decode on every key. Any other change, such as the
+ * stored Review filling the form as it opens, shows at once.
+ */
+const useSettledTitle = (title: string, typing: boolean) => {
     const [settled, setSettled] = useState(title);
+    // Adjusted while rendering, not in an effect, so the opening fill never
+    // shows a frame of the empty title.
+    if (!typing && settled !== title) setSettled(title);
     useEffect(() => {
+        if (!typing) return;
         const timer = setTimeout(() => setSettled(title), TITLE_SETTLE_MS);
         return () => clearTimeout(timer);
-    }, [title]);
+    }, [title, typing]);
     return settled;
 };
 
 export const Dossier = ({
-    title, type, releaseDate, creator, status, rating, imagePath, sections, critique, counts, onSection, onHint, small = false,
+    title, type, releaseDate, creator, status, rating, imagePath, sections, critique, counts, onSection, onHint, small = false, typingTitle = false,
 }: Props) => {
     const scope = useRef<HTMLElement>(null);
-    const shown = (useSettledTitle(title) || 'New Review').toUpperCase();
+    const shown = (useSettledTitle(title, typingTitle) || 'New Review').toUpperCase();
     const year = releaseDate?.slice(0, 4);
 
     useRevealTimeline(true, (tl) => { scanWipe(tl, '[data-dossier-cover]'); }, scope, [imagePath]);
@@ -65,7 +75,7 @@ export const Dossier = ({
     const hint = (text: string) => ({ onMouseEnter: () => onHint?.(text), onMouseLeave: () => onHint?.(null) });
 
     return (
-        <aside ref={scope} role="complementary" aria-label="Review dossier" className={`flex ${small ? 'gap-3 h-full' : 'flex-col gap-3'}`}>
+        <aside ref={scope} data-reveal-own role="complementary" aria-label="Review dossier" className={`flex ${small ? 'gap-3 h-full' : 'flex-col gap-3'}`}>
             <div data-dossier-cover className={`relative ${small ? 'w-20 self-start' : 'w-full max-w-[11rem]'} aspect-[3/4] flex-shrink-0`}>
                 <div className="absolute inset-0"><ReviewCover imagePath={imagePath} fill full /></div>
             </div>
