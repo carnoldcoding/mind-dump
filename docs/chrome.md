@@ -157,8 +157,8 @@ are the users, and they share one set of parts
   in one place for each row, which is what makes them fast to hit.
 - The pane's content has a bounded width. A control is never a screen away
   from the number it acts on.
-- Below 768px the pane goes under the list. The list scrolls; the pane and the
-  hint bar stay at the bottom of the frame, where a thumb is.
+- Below 768px the screen follows the phone rule below: a Split, with the pane
+  on top, the tabs on the divider, and the list under it.
 - **No modal.** A modal covers the list; a pane keeps it in view. An editor is
   the pane of the row it edits. Where a list has more lists above it (Plan has
   four Workouts, the Stretches and the Phase), a toolbar row of chips chooses
@@ -168,6 +168,36 @@ are the users, and they share one set of parts
 - A field takes the keyboard on its own only where there is a mouse
   (`finePointer` in [`today.ts`](../src/pages/System/components/Body/today.ts)).
   On a phone that would open the keyboard over the list.
+
+### Phone
+
+Below 768px (Tailwind `md`) the screen is the window. Before this, a phone drew
+the desktop's window inside a window inside a window: the Desktop frame, then
+the app's Panel, then an inner panel, each with its own border and shadow. Most
+of the screen went to frames. The rule, and its parts in
+[`components/phone`](../src/components/phone/index.tsx):
+
+1. **One frame.** Nothing draws a panel with its offset shadow inside the
+   screen. Dark bands and dot rules separate the regions.
+2. **One bar**, 44px (`PhoneBar`): on the left the menu ☰, back ◀, or the
+   four-square mark for System home; then where you are, with a small second
+   line; then one key, or two where a screen needs two. A public screen's bar
+   (`PublicBar`) has ⌕ on the right, which opens Search.
+3. **Split** for every "pick a thing, see the thing" screen (`Split`): the
+   thing on top, a dark divider that carries the modes or sorts (`Divider`),
+   the list below. Only the list scrolls.
+4. **Thumb controls** sit on the divider or at the bottom edge. Nothing is
+   hover-only.
+5. **Forms are sheets.** A form modal rises in steps to 48px under the top,
+   full width, with its title strip and ✕, a scrolling body, and its actions
+   pinned at the bottom. `Modal` does this by itself for a form
+   (`dismissOnOutsidePress={false}`, or `sheet`).
+
+The Library on a phone is the model
+([`Library/Phone.tsx`](../src/pages/System/components/Library/Phone.tsx)).
+The menu ☰ is a whole screen and carries the footer's readouts, because a phone
+draws no footer band. Boot decodes the page name under the bar, then the page
+takes its place: the bar already says where you are.
 
 ### Controls
 

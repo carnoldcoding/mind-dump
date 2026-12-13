@@ -158,6 +158,22 @@ A stage *hold* and a gesture *duration* are deliberately different numbers — a
 hold is how long a stage waits before handing over, a duration is how long the
 gesture takes — so they do not track each other. See the boot notes above.
 
+### Library and phone — [`Library/motion.ts`](../src/pages/System/components/Library/motion.ts), [`Modal.tsx`](../src/components/common/Modal.tsx)
+
+All stepped, so they move like the rest of the chrome rather than gliding.
+
+| Motion | Value | Sets |
+|---|---|---|
+| Stepped FLIP move (`FLIP_MOVE`) | 0.36, `steps(6)` | a Library card sliding to its new place after a sort or a facet change |
+| FLIP enter (`FLIP_ENTER`) | 0.26, `steps(6)`, stagger 0.025, first 12 cards | a card new to the shelf, clip-wiping in |
+| Hold bar (`HOLD_STEPS` × `HOLD_STEP_MS`, `HoldBar.tsx`) | 8 × 90 ms = 720 ms | the held press that moves a stage; release before the end empties it. A timer, not a tween, so it runs with motion off |
+| Lifecycle bar growth | 0.4, `steps(8)`, CSS transition | a bar's width when the selection changes (a Response) |
+| Pulsing square (`usePulse`) | 0.6 per half, `steps(1)`, repeats | the end of the live lifecycle bar |
+| Sheet rise (`SHEET_FROM`/`SHEET_TO`) | 0.32, `steps(8)` | a form modal rising from the bottom on a phone |
+| Head swap | Wipe + Fade + Decode | the Library head's cover and title on a new selection |
+| Top swap | Fade | a Split's top region on a new selection (phone) |
+| Menu | Cascade | the phone's whole-screen menu, each time it opens |
+
 ### Drag — dnd-kit defaults, [`src/components/common/Sortable.tsx`](../src/components/common/Sortable.tsx)
 
 | Value | Sets |
