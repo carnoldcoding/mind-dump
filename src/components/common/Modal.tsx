@@ -36,9 +36,9 @@ type ModalProps = {
     children: ReactNode;
 };
 
-/** The sheet's rise: eight steps, so it moves like the rest of the chrome. */
+/** The sheet's rise: the prototype's 0.3 s in six steps, like the rest of the chrome. */
 const SHEET_FROM = { yPercent: 100 };
-const SHEET_TO = { yPercent: 0, duration: 0.32, ease: 'steps(8)', clearProps: 'transform' };
+const SHEET_TO = { yPercent: 0, duration: 0.3, ease: 'steps(6)', clearProps: 'transform' };
 
 /**
  * A modal: a dimming backdrop and the solid surface over it.

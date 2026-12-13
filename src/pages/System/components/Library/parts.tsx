@@ -4,7 +4,7 @@ import type { Review } from '../../../../store/reviews';
 import { ReviewCover } from '../../../../components/review/ReviewCover';
 import { SECTION_GLYPH, writtenSections } from '../../../../utils/critique';
 import { useRevealTimeline } from '../../../../hooks/useRevealTimeline';
-import { decode, fade, wipe } from '../../../../utils/motion';
+import { decode, fade, scanWipe } from '../../../../utils/motion';
 import { HoldBar } from './HoldBar';
 import { lifecycleBars, needsYou, releaseYear, type Band } from './library';
 import { keyOf, type Library } from './useLibrary';
@@ -135,7 +135,7 @@ export const Head = ({ review, small = false }: { review: Review; small?: boolea
     const title = review.title.toUpperCase();
     const year = releaseYear(review);
     useRevealTimeline(true, (tl) => {
-        wipe(tl, '[data-head-cover]');
+        scanWipe(tl, '[data-head-cover]');
         fade(tl, '[data-head-title]', '<');
         decode(tl, '[data-head-title]', title, '<');
     }, scope, [keyOf(review)]);
@@ -153,7 +153,7 @@ export const Head = ({ review, small = false }: { review: Review; small?: boolea
                 {review.creator && <p className="text-label text-nier-text-dark/70 truncate">{review.creator}</p>}
                 {review.status === 'done' && <Pips value={review.rating} />}
                 {!small && typeof review.description === 'string' && review.description.trim() && (
-                    <p className="text-label text-nier-text-dark/80 border-l-2 border-nier-dark/40 pl-2 mt-1 line-clamp-6">{review.description}</p>
+                    <p className="text-label text-nier-text-dark/80 border-l-2 border-nier-dark/40 pl-2 mt-1">{review.description}</p>
                 )}
             </div>
         </div>

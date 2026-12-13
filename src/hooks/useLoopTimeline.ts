@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type RefObject } from 'react';
 import { useGSAP } from '@gsap/react';
-import { animationsDisabled, getMotionVersion, subscribeMotion } from '../../utils/animations';
+import { animationsDisabled, getMotionVersion, subscribeMotion } from '../utils/animations';
 
 /**
  * An ambient loop, such as a blinking cursor or a pulsing square, as GSAP

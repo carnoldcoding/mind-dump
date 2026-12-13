@@ -21,6 +21,18 @@ describe('HoldBar (R15, A2)', () => {
         expect(onComplete).toHaveBeenCalledTimes(1);
     });
 
+    it('empties once the stage has moved, so the next stage starts empty', () => {
+        const { bar } = setup();
+        const fill = () => (bar.querySelector('span') as HTMLElement).style.width;
+        fireEvent.pointerDown(bar);
+        act(() => { vi.advanceTimersByTime(450); });
+        expect(fill()).toBe('62.5%');
+        act(() => { vi.advanceTimersByTime(270); });
+        expect(fill()).toBe('0%');
+        fireEvent.pointerUp(bar);
+        expect(fill()).toBe('0%');
+    });
+
     it('moves nothing when released at 630 ms', () => {
         const { onComplete, bar } = setup();
         fireEvent.pointerDown(bar);

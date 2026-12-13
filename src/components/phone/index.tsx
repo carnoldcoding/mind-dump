@@ -9,7 +9,6 @@ import { useReviews } from '../../store/reviews';
 import { readoutsFor } from '../../utils/readouts';
 import { useSearch } from '../search/useSearch';
 import { useRevealTimeline } from '../../hooks/useRevealTimeline';
-import { cascade } from '../../utils/motion';
 import { useScrollLock } from '../../utils/scrollLock';
 
 /** A whole phone screen: the bar, then regions that fill the rest. Only inner regions scroll. */
@@ -97,8 +96,9 @@ export const PhoneMenu = ({ onClose }: { onClose: () => void }) => {
     const items = navItems.filter(item => item.path !== '/system' || trusted);
     const scope = useRef<HTMLDivElement>(null);
     useScrollLock(true);
+    // The prototype's drawer-in: the menu slides from the left in six steps.
     useRevealTimeline(true, (tl) => {
-        if (scope.current) cascade(tl, scope.current);
+        if (scope.current) tl.fromTo(scope.current, { xPercent: -100 }, { xPercent: 0, duration: 0.28, ease: 'steps(6)', clearProps: 'transform' });
     }, scope);
 
     const rows: [string, ReactNode][] = [

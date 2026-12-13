@@ -101,6 +101,23 @@ describe('sorts', () => {
         expect(titles(applyLibrary(ALL, controls({ sort: 'waiting', reversed: true }), TODAY))).toEqual(['Celeste', 'Bloodborne', 'Dune', 'Alan Wake', 'Eraserhead']);
     });
 
+    // A second press reverses every sort; a Review with no value for it stays last.
+    it('Recent reversed: oldest change first, no date still last', () => {
+        expect(titles(applyLibrary(ALL, controls({ sort: 'recent', reversed: true }), TODAY))).toEqual(['Alan Wake', 'Dune', 'Bloodborne', 'Celeste', 'Eraserhead']);
+    });
+
+    it('Rating reversed: lowest first, unrated still last', () => {
+        const shelf = titles(applyLibrary(ALL, controls({ sort: 'rating', reversed: true }), TODAY));
+        expect(shelf.slice(0, 2)).toEqual(['Dune', 'Celeste']);
+        expect(shelf.slice(2).sort()).toEqual(['Alan Wake', 'Bloodborne', 'Eraserhead']);
+    });
+
+    it('Year reversed: oldest release first, no year still last', () => {
+        const shelf = titles(applyLibrary(ALL, controls({ sort: 'year', reversed: true }), TODAY));
+        expect(shelf.slice(0, 3)).toEqual(['Eraserhead', 'Alan Wake', 'Bloodborne']);
+        expect(shelf.slice(3).sort()).toEqual(['Celeste', 'Dune']);
+    });
+
     it('a stage facet narrows the shelf', () => {
         expect(titles(applyLibrary(ALL, controls({ stage: 'needs', sort: 'title' }), TODAY))).toEqual(['Bloodborne', 'Dune']);
     });
