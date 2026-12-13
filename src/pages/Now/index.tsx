@@ -38,7 +38,9 @@ import { cascade, wipe } from "../../utils/motion";
 import { usePanelHeight } from "../../hooks/usePanelHeight";
 import { Panel } from "../../components/common/Panel";
 import { Link } from "react-router";
+import { useIsPhone } from "../../hooks/useIsPhone";
 import { ACTIVITIES, activityLabel, nowLists, ratingCaption } from "./lists";
+import NowPhone from "./Phone";
 
 // The panel's own title. Held here rather than inline because the reveal
 // timeline and the heading have to agree on it — Decode scrambles *toward* the
@@ -249,7 +251,7 @@ const captionFor = (review: Review | undefined, error: boolean, loading: boolean
     return `${review.title} — finished${finished ? ` ${finished}` : ''}`;
 };
 
-const Now = () => {
+const NowDesktop = () => {
     const { reviews, loading, error } = useReviews();
     const revealed = useRevealSignal();
     const scope = useRef<HTMLDivElement>(null);
@@ -412,5 +414,8 @@ const Now = () => {
         </>
     );
 };
+
+/** A phone gets its own Split; the desktop keeps the panel (spec D2). */
+const Now = () => (useIsPhone() ? <NowPhone /> : <NowDesktop />);
 
 export default Now;
