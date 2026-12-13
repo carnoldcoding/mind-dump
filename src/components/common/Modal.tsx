@@ -37,7 +37,8 @@ type ModalProps = {
 };
 
 /** The sheet's rise: eight steps, so it moves like the rest of the chrome. */
-const SHEET_RISE = { yPercent: 100, duration: 0.32, ease: 'steps(8)' };
+const SHEET_FROM = { yPercent: 100 };
+const SHEET_TO = { yPercent: 0, duration: 0.32, ease: 'steps(8)', clearProps: 'transform' };
 
 /**
  * A modal: a dimming backdrop and the solid surface over it.
@@ -79,7 +80,7 @@ export const Modal = ({
 
     const present = usePresenceTimeline(open, (tl) => {
         fade(tl, '[data-modal-backdrop]');
-        if (asSheet) tl.from('[data-modal-surface]', SHEET_RISE, '<');
+        if (asSheet) tl.fromTo('[data-modal-surface]', SHEET_FROM, SHEET_TO, '<');
         else wipe(tl, '[data-modal-surface]', '<');
     }, scope);
 
