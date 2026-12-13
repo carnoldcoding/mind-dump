@@ -5,6 +5,8 @@ import { Button } from "../../../../components/common/Button";
 import { Modal } from "../../../../components/common/Modal";
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline";
 import { cascade } from "../../../../utils/motion";
+import { useIsPhone } from "../../../../hooks/useIsPhone";
+import { SheetButton } from "./SheetButton";
 
 export type Mod = {
     name: string;
@@ -22,6 +24,7 @@ type Props = {
 };
 
 const ModModal = ({ open, mod, onSave, onClose }: Props) => {
+    const phone = useIsPhone();
     const [name,   setName]   = useState(mod?.name   ?? "");
     const [author, setAuthor] = useState(mod?.author  ?? "");
     const [url,    setUrl]    = useState(mod?.url     ?? "");
@@ -54,6 +57,46 @@ const ModModal = ({ open, mod, onSave, onClose }: Props) => {
         });
     };
 
+    const fields = (
+        <>
+            <TextField label="Mod Name" value={name}   onChange={setName} />
+            <TextField label="Author"   value={author} onChange={setAuthor} />
+            <TextField label="URL"      value={url}    onChange={setUrl} />
+            <BigTextField label="Notes" value={notes}  onChange={setNotes} />
+
+            {error && <p className="text-red-800 text-body">{error}</p>}
+        </>
+    );
+
+    // On a phone, Modal draws a sheet: a title strip with ✕, a scrolling
+    // body, and the actions pinned at the bottom.
+    if (phone) return (
+        <Modal open={open} onClose={onClose} dismissOnOutsidePress={false} label="Mod">
+            <article ref={articleScope} className="bg-nier-100-lighter relative flex flex-col">
+                <div className="h-10 bg-nier-150 flex items-center justify-between gap-2 pl-3 pr-1 flex-shrink-0">
+                    <span data-modal-title className="text-nier-text-dark text-label uppercase tracking-widest truncate">
+                        {modalTitle}
+                    </span>
+                    <button
+                        type="button"
+                        aria-label="Close"
+                        onClick={onClose}
+                        className="w-10 h-10 flex-shrink-0 flex items-center justify-center text-label active:bg-nier-dark/15"
+                    >✕</button>
+                </div>
+
+                <div data-modal-body className="flex-1 min-h-0 overflow-y-auto px-3 pt-5 pb-3 flex flex-col gap-4">
+                    {fields}
+                </div>
+
+                <div className="flex gap-1.5 p-2 border-t border-nier-150 flex-shrink-0">
+                    <SheetButton className="flex-1" onClick={onClose}>Cancel</SheetButton>
+                    <SheetButton primary className="flex-1" onClick={handleSave}>Save</SheetButton>
+                </div>
+            </article>
+        </Modal>
+    );
+
     return (
         <Modal open={open} onClose={onClose} dismissOnOutsidePress={false} label="Mod" backdropClassName="z-[120] flex items-center justify-center p-4">
                 <article ref={articleScope} className="bg-nier-100-lighter relative">
@@ -66,12 +109,7 @@ const ModModal = ({ open, mod, onSave, onClose }: Props) => {
                     </div>
 
                     <div data-modal-body className="p-5 flex flex-col gap-4">
-                        <TextField label="Mod Name" value={name}   onChange={setName} />
-                        <TextField label="Author"   value={author} onChange={setAuthor} />
-                        <TextField label="URL"      value={url}    onChange={setUrl} />
-                        <BigTextField label="Notes" value={notes}  onChange={setNotes} />
-
-                        {error && <p className="text-red-800 text-body">{error}</p>}
+                        {fields}
 
                         <div className="flex justify-end gap-2 pt-1">
                             <Button type="secondary" label="Cancel" handleClick={onClose} />
