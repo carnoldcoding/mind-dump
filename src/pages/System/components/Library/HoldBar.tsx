@@ -14,32 +14,31 @@ type Props = {
 
 /**
  * A stage move that needs a held press. Release before the end cancels and
- * empties the bar, so a stray tap never moves a stage.
+ * empties the bar, so a stray tap never moves a stage. The end empties it too.
  */
 export const HoldBar = ({ label, onComplete, onHint, hint }: Props) => {
     const [step, setStep] = useState(0);
     const timer = useRef<ReturnType<typeof setInterval> | null>(null);
-    const done = useRef(false);
 
     const stop = () => {
         if (timer.current) clearInterval(timer.current);
         timer.current = null;
-        if (!done.current) setStep(0);
+        setStep(0);
     };
 
     const start = () => {
         if (timer.current) return;
-        done.current = false;
         let at = 0;
         timer.current = setInterval(() => {
             at += 1;
-            setStep(at);
             if (at >= HOLD_STEPS) {
-                done.current = true;
-                if (timer.current) clearInterval(timer.current);
-                timer.current = null;
+                // The bar empties as the stage moves: it stays mounted, and
+                // the next stage's hold must start from nothing.
+                stop();
                 onComplete();
+                return;
             }
+            setStep(at);
         }, HOLD_STEP_MS);
     };
 
