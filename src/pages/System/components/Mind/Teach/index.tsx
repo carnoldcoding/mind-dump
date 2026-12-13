@@ -1,59 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useSessionStore, CONTINUE_MSG } from "../../../../../store/mindSession";
-import { useMindGraph } from "../../../../../store/mind";
+import { useEffect, useRef } from "react";
 import Conversation from "./Conversation";
 import Minimap from "./Minimap";
 import Landscape from "./Landscape";
+import { useTeach } from "./useTeach";
 
 // The Teach view (spec §17): chat-primary with a live active-discipline minimap.
 // Claude drives (opens with what's due); one-pass answering; auto-resume with a
-// New session control.
+// New session control. The state and actions live in useTeach, shared with the
+// phone screen.
 
 const TeachView = () => {
-    const { turns, status, error, sessionId, init, send, answer, newSession } = useSessionStore();
-    const { quests } = useMindGraph();
-    const [draft, setDraft] = useState("");
+    const {
+        turns, status, error, sessionId, answer, newSession,
+        draft, setDraft, submit, continueLesson,
+        busy, awaitingContinue, openers: openerOptions, activeDisciplineId,
+    } = useTeach();
     const scrollRef = useRef<HTMLDivElement>(null);
-
-    useEffect(() => { init(); }, [init]);
 
     // Auto-scroll to the newest turn.
     useEffect(() => {
         const el = scrollRef.current;
         if (el) el.scrollTop = el.scrollHeight;
     }, [turns.length, status]);
-
-    // Active discipline = the one the most recent action touched.
-    const activeDisciplineId = useMemo(() => {
-        for (let i = turns.length - 1; i >= 0; i--) {
-            const t = turns[i];
-            if (t.role !== "assistant") continue;
-            for (const r of t.results || []) {
-                if (r.quest?.domain && r.quest?.discipline) return `${r.quest.domain}/${r.quest.discipline}`;
-                if (r.discipline?.domain && r.discipline?.slug) return `${r.discipline.domain}/${r.discipline.slug}`;
-            }
-        }
-        return null;
-    }, [turns]);
-
-    const dueCount = quests.filter(q => q.mastered && !q.prestiged && q.nextRecallDue && new Date(q.nextRecallDue) <= new Date()).length;
-    const openCount = quests.filter(q => q.started && !q.mastered).length;
-
-    // The new-session menu: a navigation choice, NOT a graded question — each
-    // option just starts that kind of session via the free-text send() path, so
-    // it never records an answer or touches a streak. Built from real state:
-    // recalls/continue only appear when there's something to recall/continue.
-    const openerOptions: { key: string; label: string; onSelect: () => void }[] = [];
-    if (dueCount > 0) openerOptions.push({ key: "recalls", label: `Recalls due (${dueCount})`, onSelect: () => send("Let's do my due recalls — start with the first one.") });
-    if (openCount > 0) openerOptions.push({ key: "continue", label: "Continue a topic in progress", onSelect: () => send("Let's continue one of my in-progress quests — pick the one closest to mastery and ask the next diagnostic.") });
-    openerOptions.push({ key: "pick", label: "Pick a new topic for me", onSelect: () => send("Start a BRAND-NEW topic I have not begun — choose a quest with zero progress (not one already in a streak) and teach it from scratch. Do NOT continue an in-progress quest. Prefer a domain I've spent the least time in, so I learn across subjects.") });
-    openerOptions.push({ key: "choose", label: "Start a new topic", onSelect: () => send("I'd like to start a new topic — ask me what I want to learn, then teach it from scratch. Any subject is in scope.", { display: false }) });
-
-    const busy = status === "sending" || status === "loading";
-    const lastTurn = turns[turns.length - 1];
-    const awaitingContinue = !busy && lastTurn?.role === "assistant" && (lastTurn.results?.length ?? 0) > 0 && !lastTurn.question;
-
-    const submit = (text: string) => { if (text.trim() && !busy) { send(text); setDraft(""); } };
 
     return (
         <div className="flex gap-4 h-full min-h-0">
@@ -83,7 +51,7 @@ const TeachView = () => {
                     {busy && <p className="text-label uppercase tracking-widest text-nier-text-dark/50 mt-3">computing…</p>}
                     {awaitingContinue && (
                         <button
-                            onClick={() => send(CONTINUE_MSG, { display: false })}
+                            onClick={continueLesson}
                             className="mt-3 px-3 py-1.5 text-label uppercase tracking-widest border border-nier-150 text-nier-text-dark hover:bg-nier-dark hover:text-nier-text-light cursor-pointer transition-colors"
                         >
                             Continue ▸

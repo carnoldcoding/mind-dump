@@ -5,13 +5,14 @@ import { backend } from "../../../../../api/backend";
 import type { MindQuest, MindEvent } from "../../../../../types/mind";
 
 // The Map's node-detail panel (spec §8), modelled on Grimoire's right-hand
-// detail: Overview / Chronicle / Lore tabs over a scroll area. Read-only.
+// detail: Overview / Chronicle / Lore tabs over a scroll area. Read-only. The
+// phone screen draws its own frame around the same three tabs.
 
 // Mirrors the backend RecallLadderDays (lib/mind/constants.js): spacing in days
 // of the recall ladder; passing the last tier prestiges the quest.
 const RECALL_LADDER_DAYS = [1, 3, 7, 14, 30];
 
-type Tab = "overview" | "chronicle" | "lore";
+export type Tab = "overview" | "chronicle" | "lore";
 
 function ago(iso: string): string {
     const ms = Date.now() - new Date(iso).getTime();
@@ -46,7 +47,7 @@ function eventLine(e: MindEvent): string | null {
     }
 }
 
-const Overview = ({ quest, bySlug, onSelect }: { quest: MindQuest; bySlug: Map<string, MindQuest>; onSelect: (slug: string) => void }) => {
+export const Overview = ({ quest, bySlug, onSelect }: { quest: MindQuest; bySlug: Map<string, MindQuest>; onSelect: (slug: string) => void }) => {
     const rows: [string, string][] = [];
     if (quest.prestiged) {
         rows.push(["Status", "✦ prestiged"]);
@@ -97,7 +98,7 @@ const Overview = ({ quest, bySlug, onSelect }: { quest: MindQuest; bySlug: Map<s
     );
 };
 
-const Chronicle = ({ slug }: { slug: string }) => {
+export const Chronicle = ({ slug }: { slug: string }) => {
     const [events, setEvents] = useState<MindEvent[] | null>(null);
     useEffect(() => {
         let live = true;
@@ -123,7 +124,7 @@ const Chronicle = ({ slug }: { slug: string }) => {
     );
 };
 
-const Lore = ({ quest, bySlug, onSelect }: { quest: MindQuest; bySlug: Map<string, MindQuest>; onSelect: (slug: string) => void }) => {
+export const Lore = ({ quest, bySlug, onSelect }: { quest: MindQuest; bySlug: Map<string, MindQuest>; onSelect: (slug: string) => void }) => {
     // Turn [[slug]] wikilinks into markdown links the renderer can make clickable,
     // labelling each with the target's title when it resolves.
     const md = useMemo(() => (quest.lore || "").replace(/\[\[([^\]]+)\]\]/g, (_, slug) => {
