@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { usePresenceTimeline } from '../../hooks/usePresenceTimeline';
 import { useScrollLock } from '../../utils/scrollLock';
 import { fade, wipe } from '../../utils/motion';
+import { useIsPhone } from '../../hooks/useIsPhone';
 
 type ModalProps = {
     /** The caller's intent. The modal decides when it actually leaves. */
@@ -25,8 +26,18 @@ type ModalProps = {
      * locked. See docs/chrome.md and docs/adr/0009-fixed-viewport-shell.md.
      */
     dismissOnOutsidePress?: boolean;
+    /**
+     * On a phone, draw the modal as a full-height sheet: it rises in steps to
+     * 48 px under the top, full width, with no shadow (spec R27). Defaults to
+     * true for a form editor (one that a press outside does not close), and
+     * false for a light surface such as Search or a lightbox.
+     */
+    sheet?: boolean;
     children: ReactNode;
 };
+
+/** The sheet's rise: eight steps, so it moves like the rest of the chrome. */
+const SHEET_RISE = { yPercent: 100, duration: 0.32, ease: 'steps(8)' };
 
 /**
  * A modal: a dimming backdrop and the solid surface over it.
@@ -55,9 +66,12 @@ export const Modal = ({
     className = 'w-full max-w-md',
     shadow = true,
     dismissOnOutsidePress = true,
+    sheet,
     children,
 }: ModalProps) => {
     const scope = useRef<HTMLDivElement>(null);
+    const phone = useIsPhone();
+    const asSheet = phone && (sheet ?? !dismissOnOutsidePress);
 
     // The lock half of the overlay contract: the page behind is frozen while
     // this is open. The dim is the backdrop below.
@@ -65,7 +79,8 @@ export const Modal = ({
 
     const present = usePresenceTimeline(open, (tl) => {
         fade(tl, '[data-modal-backdrop]');
-        wipe(tl, '[data-modal-surface]', '<');
+        if (asSheet) tl.from('[data-modal-surface]', SHEET_RISE, '<');
+        else wipe(tl, '[data-modal-surface]', '<');
     }, scope);
 
     // Escape closes, and it closes by asking rather than by vanishing — the
@@ -87,7 +102,7 @@ export const Modal = ({
         <div
             ref={scope}
             data-modal-backdrop
-            className={`fixed inset-0 bg-nier-dark/40 ${backdropClassName}`}
+            className={`fixed inset-0 bg-nier-dark/40 ${asSheet ? 'z-[130]' : backdropClassName}`}
             // A press on the backdrop is a press outside the dialog, and the
             // surface stops its own presses from reaching here. Form editors
             // opt out (dismissOnOutsidePress=false): the backdrop still dims
@@ -101,9 +116,11 @@ export const Modal = ({
                 role="dialog"
                 aria-modal="true"
                 aria-label={label}
-                className={`relative ${className}`}
+                className={asSheet
+                    ? 'absolute inset-x-0 bottom-0 top-12 flex flex-col bg-nier-100 border-t-2 border-nier-dark [&>*]:flex-1 [&>*]:min-h-0 [&>*]:max-h-none [&>*]:max-w-none [&>*]:w-full'
+                    : `relative ${className}`}
             >
-                {shadow && (
+                {shadow && !asSheet && (
                     <div aria-hidden="true" className="absolute w-full h-full bg-nier-dark top-1 left-1" />
                 )}
                 {children}
