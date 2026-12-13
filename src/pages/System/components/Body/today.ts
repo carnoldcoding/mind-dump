@@ -2,8 +2,12 @@
 // (body-today R6, R20–R21; body-flow R20–R22). Pure, so the order of a day is tested without
 // a window.
 
-import { nextUp } from "./session";
+import { nextUp, sessionRows } from "./session";
 import type { Row } from "./session";
+import type { BodyData, BodySummary, Plan, Session, Workout } from "../../../../types/body";
+
+/** The Body data once the seed has run: a Plan and its summary. */
+export type Ready = BodyData & { plan: Plan; summary: BodySummary };
 
 /** A row of Today: the Weigh-in, the Stretches, or a Movement by its id. */
 export type RowId = string;
@@ -82,3 +86,17 @@ export function hintFor(selected: RowId | null, day: Day): string {
  */
 export const finePointer = (): boolean =>
     typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(pointer: fine)").matches;
+
+/**
+ * Today as the data says it is: the Workout due, its Session so far, and the
+ * rows of the day. Today's view and System home's status line both read it.
+ */
+export function todayOf(data: Ready): { workout: Workout | null; session: Session | null; weighIn: number | null; day: Day } {
+    const { plan, summary, today, movements, sessions } = data;
+    const workout = plan.workouts.find(w => w.key === summary.today.due) ?? null;
+    const session = workout ? sessions.find(s => s.date === today && s.workoutKey === workout.key) ?? null : null;
+    const rows = workout ? sessionRows(workout, movements, session) : [];
+    const weighIn = data.weighins.find(w => w.date === today)?.lb ?? null;
+    const stretched = data.checks.some(c => c.date === today);
+    return { workout, session, weighIn, day: { weighed: weighIn != null, stretched, rows } };
+}

@@ -8,15 +8,15 @@ import { ToolbarRow } from "../../../../components/common/ToolbarRow";
 import { errorText } from "../Finances/errorText";
 import { NumberField, Select, Toggle } from "./fields";
 import { Frame, ListRow, PaneTitle, Stepper } from "./frame";
+import type { BodyView } from "./frame";
 import { BOUND, EYEBROW, rowClass } from "./frameStyle";
 import { GLYPH, RULE_GLYPH } from "./glyphs";
 import { Chip, GlyphButton } from "./marks";
 import { addSlot, afterMove, nextWorkout, pairEdge, removeSlot, replaceSlot, togglePair } from "./plan";
 import { RULE_LABEL, WEEKDAYS, describeRoutineItem, weekdayName } from "./text";
-import type { Ready } from "./TodayTab";
+import type { Ready, ViewProps } from "./TodayTab";
+import { usePhoneSize } from "./size";
 import type { Movement, MovementInput, MovementKind, Phase, RoutineItem, Rule, Slot, Workout, WorkoutKey } from "../../../../types/body";
-
-type Props = { data: Ready; onChanged: () => Promise<void> | void };
 
 // What the Plan view can show. One list at a time (body-ui R18): seven lists
 // with the same shape, stacked, were a long scroll for a view opened to change
@@ -37,7 +37,13 @@ const unusedId = (movementId: string) => `unused:${movementId}`;
 // row. There is no modal: a modal covers the list, and a pane keeps it in
 // view. A Workout's Movements, their order and their Pairs are one list, and
 // each change writes that whole list.
-const PlanTab = ({ data, onChanged }: Props) => {
+const PlanTab = (props: ViewProps) => {
+    const { chips, ...view } = usePlanView(props);
+    return <Frame id="plan" label="Plan" {...view} wide toolbar={<ToolbarRow>{chips}</ToolbarRow>} />;
+};
+
+/** The Plan's state, writes, chips, list and pane; the desktop and the phone lay it out. */
+function usePlanView({ data, onChanged }: ViewProps): BodyView {
     const { plan, movements, summary } = data;
     const [error, setError] = useState("");
     // Bumped by each write, so the pane starts again from the saved values.
@@ -106,143 +112,134 @@ const PlanTab = ({ data, onChanged }: Props) => {
         return "";
     };
 
-    return (
-        <Frame
-            id="plan"
-            label="Plan"
-            title="Plan"
-            aside={plan.phase.name}
-            selected={selected}
-            paneKey={`${shown}:${selected}:${writes}`}
-            hint={hint()}
-            error={error}
-            wide
-            toolbar={
-                <ToolbarRow>
-                    {entries.map(e => (
-                        <Chip key={e.id} testId={`plan-${e.id}`} active={shown === e.id} onClick={() => show(e.id)}>{e.label}</Chip>
-                    ))}
-                </ToolbarRow>
-            }
-            list={
-                <>
-                    {workout && (
-                        <div data-testid={`workout-${workout.key}`}>
-                            <ListRow id={ADD} name="" label="Add movement" glyph={GLYPH.add} selected={selected === ADD} onSelect={select} />
-                            <ListRow id={DAY} name="Day" glyph="" value={weekdayName(workout.weekday)} selected={selected === DAY} onSelect={select} />
-                            <SortableList onMove={(from, to) => run(() => backend.updateBodyWorkout(workout.key, { slots: afterMove(workout.slots, from, to) }))}>
-                                {workout.slots.map((slot, i) => {
-                                    const movement = byId.get(slot.movementId);
-                                    if (!movement) return null;
-                                    return (
-                                        <SlotRow
-                                            key={slot.movementId}
-                                            edge={pairEdge(workout.slots, i)}
-                                            movement={movement}
-                                            index={i}
-                                            selected={selected === slotId(movement._id)}
-                                            onSelect={() => select(slotId(movement._id))}
-                                        />
-                                    );
-                                })}
-                            </SortableList>
-                        </div>
-                    )}
-                    {shown === "routine" && (
-                        <div data-testid="plan-list-routine">
-                            <ListRow id={ADD} name="" label="New stretch" glyph={GLYPH.add} selected={selected === ADD} onSelect={select} />
-                            {items.map((item, i) => (
-                                <ListRow
-                                    key={`${item.name}-${i}`}
-                                    id={stretchId(i)}
-                                    testId={`stretch-${item.name}`}
-                                    name={item.name}
-                                    glyph=""
-                                    value={describeRoutineItem(item)}
-                                    selected={selected === stretchId(i)}
-                                    onSelect={select}
-                                />
-                            ))}
-                        </div>
-                    )}
-                    {shown === "phase" && (
-                        <ListRow id={PHASE} name={plan.phase.name} glyph="" value={`${plan.phase.startLb} → ${plan.phase.targetLb}`} selected onSelect={select} />
-                    )}
-                    {shown === "unused" && unused.map(m => (
-                        <ListRow
-                            key={m._id}
-                            id={unusedId(m._id)}
-                            testId={`unused-${m.name}`}
-                            name={m.name}
-                            glyph=""
-                            value={`${m.sets} × ${RULE_GLYPH[m.rule]}`}
-                            selected={selected === unusedId(m._id)}
-                            onSelect={select}
-                        />
-                    ))}
-                </>
-            }
-            pane={
-                <div className={BOUND}>
-                    {workout && selected === ADD && (
-                        <AddPane
-                            workout={workout}
-                            movements={movements}
-                            onAdd={movementId => run(async () => {
-                                const id = await movementId();
-                                await backend.updateBodyWorkout(workout.key, { slots: addSlot(workout.slots, id) });
-                                setPickedRow(slotId(id));
+    return {
+        title: "Plan",
+        aside: plan.phase.name,
+        selected,
+        paneKey: `${shown}:${selected}:${writes}`,
+        hint: hint(),
+        error,
+        chips: entries.map(e => (
+            <Chip key={e.id} testId={`plan-${e.id}`} active={shown === e.id} onClick={() => show(e.id)}>{e.label}</Chip>
+        )),
+        list: (
+            <>
+                {workout && (
+                    <div data-testid={`workout-${workout.key}`}>
+                        <ListRow id={ADD} name="" label="Add movement" glyph={GLYPH.add} selected={selected === ADD} onSelect={select} />
+                        <ListRow id={DAY} name="Day" glyph="" value={weekdayName(workout.weekday)} selected={selected === DAY} onSelect={select} />
+                        <SortableList onMove={(from, to) => run(() => backend.updateBodyWorkout(workout.key, { slots: afterMove(workout.slots, from, to) }))}>
+                            {workout.slots.map((slot, i) => {
+                                const movement = byId.get(slot.movementId);
+                                if (!movement) return null;
+                                return (
+                                    <SlotRow
+                                        key={slot.movementId}
+                                        edge={pairEdge(workout.slots, i)}
+                                        movement={movement}
+                                        index={i}
+                                        selected={selected === slotId(movement._id)}
+                                        onSelect={() => select(slotId(movement._id))}
+                                    />
+                                );
                             })}
-                            onError={setError}
-                        />
-                    )}
-                    {workout && selected === DAY && (
-                        <DayPane
-                            workout={workout}
-                            workouts={plan.workouts}
-                            onPick={weekday => run(() => backend.updateBodyWorkout(workout.key, { weekday }))}
-                        />
-                    )}
-                    {workout && slotMovement && (
-                        <SlotPane
-                            workout={workout}
-                            index={slotIndex}
-                            movement={slotMovement}
-                            data={data}
-                            onSave={input => run(() => backend.updateBodyMovement(slotMovement._id, input))}
-                            onSlots={(slots, then) => run(() => backend.updateBodyWorkout(workout.key, { slots }), then)}
-                            onError={setError}
-                        />
-                    )}
-                    {shown === "routine" && (selected === ADD || items[stretchIndex]) && (
-                        <StretchPane
-                            item={items[stretchIndex]}
-                            onSave={next => run(
-                                () => backend.updateBodyRoutine(stretchIndex >= 0 ? items.map((it, i) => (i === stretchIndex ? next : it)) : [...items, next]),
-                                stretchIndex >= 0 ? undefined : stretchId(items.length),
-                            )}
-                            onRemove={() => run(
-                                () => backend.updateBodyRoutine(items.filter((_, i) => i !== stretchIndex)),
-                                stretchIndex > 0 ? stretchId(stretchIndex - 1) : null,
-                            )}
-                            onError={setError}
-                        />
-                    )}
-                    {selected === PHASE && <PhasePane phase={plan.phase} onSave={phase => run(() => backend.updateBodyPhase(phase))} onError={setError} />}
-                    {unusedMovement && (
-                        <UnusedPane
-                            movement={unusedMovement}
-                            onSave={input => run(() => backend.updateBodyMovement(unusedMovement._id, input))}
-                            // A Movement with Sets is history; the server refuses to delete it (body-plan D15).
-                            onDelete={() => run(() => backend.removeBodyMovement(unusedMovement._id), null)}
-                            onError={setError}
-                        />
-                    )}
-                </div>
-            }
-        />
-    );
-};
+                        </SortableList>
+                    </div>
+                )}
+                {shown === "routine" && (
+                    <div data-testid="plan-list-routine">
+                        <ListRow id={ADD} name="" label="New stretch" glyph={GLYPH.add} selected={selected === ADD} onSelect={select} />
+                        {items.map((item, i) => (
+                            <ListRow
+                                key={`${item.name}-${i}`}
+                                id={stretchId(i)}
+                                testId={`stretch-${item.name}`}
+                                name={item.name}
+                                glyph=""
+                                value={describeRoutineItem(item)}
+                                selected={selected === stretchId(i)}
+                                onSelect={select}
+                            />
+                        ))}
+                    </div>
+                )}
+                {shown === "phase" && (
+                    <ListRow id={PHASE} name={plan.phase.name} glyph="" value={`${plan.phase.startLb} → ${plan.phase.targetLb}`} selected onSelect={select} />
+                )}
+                {shown === "unused" && unused.map(m => (
+                    <ListRow
+                        key={m._id}
+                        id={unusedId(m._id)}
+                        testId={`unused-${m.name}`}
+                        name={m.name}
+                        glyph=""
+                        value={`${m.sets} × ${RULE_GLYPH[m.rule]}`}
+                        selected={selected === unusedId(m._id)}
+                        onSelect={select}
+                    />
+                ))}
+            </>
+        ),
+        pane: (
+            <div className={BOUND}>
+                {workout && selected === ADD && (
+                    <AddPane
+                        workout={workout}
+                        movements={movements}
+                        onAdd={movementId => run(async () => {
+                            const id = await movementId();
+                            await backend.updateBodyWorkout(workout.key, { slots: addSlot(workout.slots, id) });
+                            setPickedRow(slotId(id));
+                        })}
+                        onError={setError}
+                    />
+                )}
+                {workout && selected === DAY && (
+                    <DayPane
+                        workout={workout}
+                        workouts={plan.workouts}
+                        onPick={weekday => run(() => backend.updateBodyWorkout(workout.key, { weekday }))}
+                    />
+                )}
+                {workout && slotMovement && (
+                    <SlotPane
+                        workout={workout}
+                        index={slotIndex}
+                        movement={slotMovement}
+                        data={data}
+                        onSave={input => run(() => backend.updateBodyMovement(slotMovement._id, input))}
+                        onSlots={(slots, then) => run(() => backend.updateBodyWorkout(workout.key, { slots }), then)}
+                        onError={setError}
+                    />
+                )}
+                {shown === "routine" && (selected === ADD || items[stretchIndex]) && (
+                    <StretchPane
+                        item={items[stretchIndex]}
+                        onSave={next => run(
+                            () => backend.updateBodyRoutine(stretchIndex >= 0 ? items.map((it, i) => (i === stretchIndex ? next : it)) : [...items, next]),
+                            stretchIndex >= 0 ? undefined : stretchId(items.length),
+                        )}
+                        onRemove={() => run(
+                            () => backend.updateBodyRoutine(items.filter((_, i) => i !== stretchIndex)),
+                            stretchIndex > 0 ? stretchId(stretchIndex - 1) : null,
+                        )}
+                        onError={setError}
+                    />
+                )}
+                {selected === PHASE && <PhasePane phase={plan.phase} onSave={phase => run(() => backend.updateBodyPhase(phase))} onError={setError} />}
+                {unusedMovement && (
+                    <UnusedPane
+                        movement={unusedMovement}
+                        onSave={input => run(() => backend.updateBodyMovement(unusedMovement._id, input))}
+                        // A Movement with Sets is history; the server refuses to delete it (body-plan D15).
+                        onDelete={() => run(() => backend.removeBodyMovement(unusedMovement._id), null)}
+                        onError={setError}
+                    />
+                )}
+            </div>
+        ),
+    };
+}
 
 // The two rows of a Pair end in the two halves of one bracket.
 const BRACKET = { first: "┐", second: "┘" } as const;
@@ -257,6 +254,7 @@ const SlotRow = ({ edge, movement, index, selected, onSelect }: {
     onSelect: () => void;
 }) => {
     const { ref, handleRef, isDragging } = useSortableRow(movement._id, index);
+    const phone = usePhoneSize();
     return (
         <div
             ref={ref}
@@ -265,10 +263,10 @@ const SlotRow = ({ edge, movement, index, selected, onSelect }: {
             data-pair={edge ?? undefined}
             data-selected={selected}
             aria-current={selected ? "true" : undefined}
-            className={`${rowClass(selected)} gap-1 px-0 pr-3 ${isDragging ? "bg-nier-150/50" : ""}`}
+            className={`${rowClass(selected, false, phone)} gap-1 px-0 pr-3 ${isDragging ? "bg-nier-150/50" : ""}`}
         >
             <DragHandle handleRef={handleRef} label={`Reorder ${movement.name}`} className={selected ? "text-nier-text-light/60" : "text-nier-text-dark/50"} />
-            <span className="flex-1 min-w-0 text-body truncate">{movement.name}</span>
+            <span className={`flex-1 min-w-0 text-body truncate${phone ? " uppercase tracking-wide" : ""}`}>{movement.name}</span>
             <span title={RULE_LABEL[movement.rule]} className="text-label shrink-0 tabular-nums opacity-80">
                 {movement.sets} × {RULE_GLYPH[movement.rule]}
             </span>

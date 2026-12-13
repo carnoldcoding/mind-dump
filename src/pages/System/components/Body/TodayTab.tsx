@@ -4,20 +4,21 @@ import { backend } from "../../../../api/backend";
 import { errorText } from "../Finances/errorText";
 import { NumberField } from "./fields";
 import { BigNumber, Frame, ListRow, PaneTitle, Stepper } from "./frame";
+import type { BodyView } from "./frame";
 import { BOUND, EYEBROW, FACT } from "./frameStyle";
 import { GLYPH, RULE_GLYPH, setPips } from "./glyphs";
 import { GlyphButton } from "./marks";
 import { pairEdge } from "./plan";
-import { blankFields, prefill, sessionRows, valuesFromFields } from "./session";
+import { blankFields, prefill, valuesFromFields } from "./session";
 import type { Row, SetFields } from "./session";
 import { RULE_LABEL, describeRoutineItem, describeSet, formatLb, shortDate, signedLb, weekdayName } from "./text";
-import { STRETCHES, WEIGHT, finePointer, firstOpen, hintFor, nextAfter } from "./today";
-import type { RowId } from "./today";
-import type { BodyData, BodySummary, Movement, Plan, RoutineItem, Session, SetValues } from "../../../../types/body";
+import { STRETCHES, WEIGHT, finePointer, firstOpen, hintFor, nextAfter, todayOf } from "./today";
+import type { Ready, RowId } from "./today";
+import type { BodySummary, Movement, RoutineItem, Session, SetValues } from "../../../../types/body";
 
-export type Ready = BodyData & { plan: Plan; summary: BodySummary };
+export type { Ready } from "./today";
 
-type Props = { data: Ready; onChanged: () => Promise<void> | void };
+export type ViewProps = { data: Ready; onChanged: () => Promise<void> | void };
 
 /**
  * The row the selection rests on. `saved` says that a save just ran there, so
@@ -31,17 +32,18 @@ type Cursor = { id: RowId; saved: boolean } | null;
 // that says what that row does. The list only selects; a row never opens, so
 // nothing moves when the selection does, and the controls are always in one
 // place. The Plan and the date decide the Session; nothing here chooses one.
-const TodayTab = ({ data, onChanged }: Props) => {
-    const { plan, summary, today, movements, sessions } = data;
-    const t = summary.today;
-    const workout = plan.workouts.find(w => w.key === t.due) ?? null;
-    const session = workout ? sessions.find(s => s.date === today && s.workoutKey === workout.key) ?? null : null;
-    const rows = workout ? sessionRows(workout, movements, session) : [];
-    const slots = rows.map(r => r.slot);
+const TodayTab = (props: ViewProps) => {
+    const view = useTodayView(props);
+    return <Frame id="today" label="Today" {...view} />;
+};
 
-    const weighIn = data.weighins.find(w => w.date === today)?.lb ?? null;
-    const stretched = data.checks.some(c => c.date === today);
-    const day = { weighed: weighIn != null, stretched, rows };
+/** Today's state, writes, list and pane; the desktop and the phone lay it out. */
+function useTodayView({ data, onChanged }: ViewProps): BodyView {
+    const { plan, summary, today } = data;
+    const t = summary.today;
+    const { workout, session, weighIn, day } = todayOf(data);
+    const { rows, stretched } = day;
+    const slots = rows.map(r => r.slot);
 
     // Nothing picked: the first row of the day that is not done. After a save,
     // the selection continues from the saved row; a row the user passed over
@@ -73,88 +75,84 @@ const TodayTab = ({ data, onChanged }: Props) => {
 
     const row = rows.find(r => r.movement._id === selected);
 
-    return (
-        <Frame
-            id="today"
-            label="Today"
-            title={weekdayName(t.weekday)}
-            aside={workout?.name ?? "Rest"}
-            selected={selected}
-            // Keyed on the row and its Sets, so each Set starts from the last Session's value.
-            paneKey={`${selected}:${row?.sets.length ?? ""}`}
-            hint={hintFor(selected, day)}
-            error={error}
-            list={
-                <>
+    return {
+        title: weekdayName(t.weekday),
+        aside: workout?.name ?? "Rest",
+        selected,
+        // Keyed on the row and its Sets, so each Set starts from the last Session's value.
+        paneKey: `${selected}:${row?.sets.length ?? ""}`,
+        hint: hintFor(selected, day),
+        error,
+        list: (
+            <>
+                <ListRow
+                    id={WEIGHT}
+                    name="Weight"
+                    glyph={weighIn != null ? GLYPH.done : GLYPH.open}
+                    value={weighIn != null ? formatLb(weighIn) : "—"}
+                    selected={selected === WEIGHT}
+                    onSelect={select}
+                />
+                <ListRow
+                    id={STRETCHES}
+                    name="Stretches"
+                    glyph={stretched ? GLYPH.done : GLYPH.open}
+                    value={String(plan.routine.items.length)}
+                    selected={selected === STRETCHES}
+                    onSelect={select}
+                />
+                {rows.map((r, i) => (
                     <ListRow
-                        id={WEIGHT}
-                        name="Weight"
-                        glyph={weighIn != null ? GLYPH.done : GLYPH.open}
-                        value={weighIn != null ? formatLb(weighIn) : "—"}
-                        selected={selected === WEIGHT}
+                        key={r.movement._id}
+                        id={r.movement._id}
+                        testId={`movement-${r.movement.name}`}
+                        name={r.movement.name}
+                        glyph={rowGlyph(r)}
+                        mid={
+                            <span title={RULE_LABEL[r.movement.rule]} aria-label={RULE_LABEL[r.movement.rule]} className="text-eyebrow opacity-60 shrink-0">
+                                {RULE_GLYPH[r.movement.rule]}
+                            </span>
+                        }
+                        value={r.skipped ? GLYPH.skipped : setPips(r.sets.length, r.movement.sets)}
+                        valueLabel={r.skipped ? "Skipped" : `${r.sets.length} of ${r.movement.sets} sets`}
+                        paired={pairEdge(slots, i) !== null}
+                        selected={selected === r.movement._id}
                         onSelect={select}
                     />
-                    <ListRow
-                        id={STRETCHES}
-                        name="Stretches"
-                        glyph={stretched ? GLYPH.done : GLYPH.open}
-                        value={String(plan.routine.items.length)}
-                        selected={selected === STRETCHES}
-                        onSelect={select}
+                ))}
+            </>
+        ),
+        pane: (
+            <div className={BOUND}>
+                {selected === null && (
+                    <p data-testid="today-complete" className="text-heading uppercase tracking-widest text-nier-text-dark">
+                        <span aria-hidden className="mr-3">{GLYPH.done}</span>Complete
+                    </p>
+                )}
+                {selected === WEIGHT && (
+                    <WeightPane
+                        weight={summary.weight}
+                        today={weighIn}
+                        onSave={lb => act(WEIGHT, () => backend.setBodyWeighIn(today, lb))}
+                        onError={setError}
                     />
-                    {rows.map((r, i) => (
-                        <ListRow
-                            key={r.movement._id}
-                            id={r.movement._id}
-                            testId={`movement-${r.movement.name}`}
-                            name={r.movement.name}
-                            glyph={rowGlyph(r)}
-                            mid={
-                                <span title={RULE_LABEL[r.movement.rule]} aria-label={RULE_LABEL[r.movement.rule]} className="text-eyebrow opacity-60 shrink-0">
-                                    {RULE_GLYPH[r.movement.rule]}
-                                </span>
-                            }
-                            value={r.skipped ? GLYPH.skipped : setPips(r.sets.length, r.movement.sets)}
-                            valueLabel={r.skipped ? "Skipped" : `${r.sets.length} of ${r.movement.sets} sets`}
-                            paired={pairEdge(slots, i) !== null}
-                            selected={selected === r.movement._id}
-                            onSelect={select}
-                        />
-                    ))}
-                </>
-            }
-            pane={
-                <div className={BOUND}>
-                    {selected === null && (
-                        <p data-testid="today-complete" className="text-heading uppercase tracking-widest text-nier-text-dark">
-                            <span aria-hidden className="mr-3">{GLYPH.done}</span>Complete
-                        </p>
-                    )}
-                    {selected === WEIGHT && (
-                        <WeightPane
-                            weight={summary.weight}
-                            today={weighIn}
-                            onSave={lb => act(WEIGHT, () => backend.setBodyWeighIn(today, lb))}
-                            onError={setError}
-                        />
-                    )}
-                    {selected === STRETCHES && (
-                        <StretchPane items={plan.routine.items} done={stretched} onMark={done => act(STRETCHES, () => backend.checkBodyRoutine(today, done))} />
-                    )}
-                    {row && (
-                        <MovementPane
-                            row={row}
-                            previous={summary.previous[row.movement._id]}
-                            onSave={values => inSession(row.movement._id, s => backend.addBodySet(s._id, row.movement._id, values))}
-                            onSkip={skip => inSession(row.movement._id, s => backend.skipBodyMovement(s._id, row.movement._id, skip))}
-                            onError={setError}
-                        />
-                    )}
-                </div>
-            }
-        />
-    );
-};
+                )}
+                {selected === STRETCHES && (
+                    <StretchPane items={plan.routine.items} done={stretched} onMark={done => act(STRETCHES, () => backend.checkBodyRoutine(today, done))} />
+                )}
+                {row && (
+                    <MovementPane
+                        row={row}
+                        previous={summary.previous[row.movement._id]}
+                        onSave={values => inSession(row.movement._id, s => backend.addBodySet(s._id, row.movement._id, values))}
+                        onSkip={skip => inSession(row.movement._id, s => backend.skipBodyMovement(s._id, row.movement._id, skip))}
+                        onError={setError}
+                    />
+                )}
+            </div>
+        ),
+    };
+}
 
 function rowGlyph({ skipped, done, sets }: Row): string {
     if (skipped) return GLYPH.skipped;
