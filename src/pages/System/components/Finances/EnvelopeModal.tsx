@@ -4,6 +4,7 @@ import { backend } from "../../../../api/backend";
 import { centsToInput, formatCents, parseDollars } from "./money";
 import { EditorModal, ErrorLine, MoneyField, primaryBtn, secondaryBtn, smallBtn } from "./ui";
 import { errorText } from "./errorText";
+import { describeHistoryItem, envelopeHistory, envelopeNamer } from "./envelopes";
 import type { Assignment, Envelope, FinanceData, TargetKind, Transaction } from "../../../../types/finances";
 
 type Props = {
@@ -44,7 +45,7 @@ const EnvelopeModal = ({ open, envelope, data, onClose, onSaved, onEditAssignmen
     const balance = envelope ? data.summary.envelopes[envelope._id]?.balance ?? 0 : 0;
 
     const history = useMemo(() => envelope ? envelopeHistory(envelope._id, data) : [], [envelope, data]);
-    const nameOf = (id: string | null) => (id ? data.envelopes.find(e => e._id === id)?.name ?? "?" : "Unassigned");
+    const nameOf = envelopeNamer(data);
 
     const act = async (work: () => Promise<unknown>, close = false) => {
         setError("");
@@ -134,9 +135,7 @@ const EnvelopeModal = ({ open, envelope, data, onClose, onSaved, onEditAssignmen
                             >
                                 <span className="text-eyebrow text-nier-text-dark/50 uppercase tracking-wide shrink-0">{item.record.date}</span>
                                 <span className="text-label text-nier-text-dark/80 truncate flex-1">
-                                    {item.type === "assignment"
-                                        ? describeAssignment(item.record as Assignment, envelope._id, nameOf)
-                                        : (item.record as Transaction).payee || (item.record as Transaction).note || "Spending"}
+                                    {describeHistoryItem(item, envelope._id, nameOf)}
                                 </span>
                                 <span className={`text-label tabular-nums shrink-0 ${item.delta < 0 ? "text-red-800" : "text-nier-text-dark"}`}>
                                     {item.delta > 0 ? "+" : ""}{formatCents(item.delta)}
@@ -149,24 +148,5 @@ const EnvelopeModal = ({ open, envelope, data, onClose, onSaved, onEditAssignmen
         </EditorModal>
     );
 };
-
-type HistoryItem = { type: "assignment" | "transaction"; record: Assignment | Transaction; delta: number };
-
-// Everything that moved this Envelope's balance, newest first.
-function envelopeHistory(id: string, data: FinanceData): HistoryItem[] {
-    const items: HistoryItem[] = [];
-    for (const a of data.assignments) {
-        if (a.envelopeId === id) items.push({ type: "assignment", record: a, delta: a.amount });
-        else if (a.sourceEnvelopeId === id) items.push({ type: "assignment", record: a, delta: -a.amount });
-    }
-    for (const t of data.transactions) {
-        if (t.kind === "spending" && t.envelopeId === id) items.push({ type: "transaction", record: t, delta: -t.amount });
-    }
-    return items.sort((a, b) => (a.record.date < b.record.date ? 1 : a.record.date > b.record.date ? -1 : 0));
-}
-
-function describeAssignment(a: Assignment, self: string, nameOf: (id: string | null) => string): string {
-    return a.envelopeId === self ? `From ${nameOf(a.sourceEnvelopeId)}` : `To ${nameOf(a.envelopeId)}`;
-}
 
 export default EnvelopeModal;

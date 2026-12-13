@@ -4,6 +4,7 @@ import { describeTarget, formatCents, todayIso } from "./money";
 import { ErrorLine, NewRow, Section, smallBtn } from "./ui";
 import { ToolbarRow } from "../../../../components/common/ToolbarRow";
 import { errorText } from "./errorText";
+import { totalNeeded } from "./envelopes";
 import { DragHandle, SortableList } from "../../../../components/common/Sortable";
 import { useSortableRow } from "../../../../hooks/useSortableRow";
 import { moveItem } from "../../../../utils/reorder";
@@ -28,7 +29,7 @@ const EnvelopesTab = ({ data, onChanged, onOpenEnvelope, onAssign }: Props) => {
 
     const active = data.envelopes.filter(e => !e.archived);
     const archived = data.envelopes.filter(e => e.archived);
-    const totalNeeded = active.reduce((n, e) => n + (data.summary.envelopes[e._id]?.needed ?? 0), 0);
+    const targetsNeed = totalNeeded(data);
 
     const run = async (work: () => Promise<unknown>) => {
         setError("");
@@ -75,13 +76,13 @@ const EnvelopesTab = ({ data, onChanged, onOpenEnvelope, onAssign }: Props) => {
                             {formatCents(unassigned)}
                         </span>
                         <span className="text-label text-nier-text-dark/60">
-                            Targets need {formatCents(totalNeeded)} this month
+                            Targets need {formatCents(targetsNeed)} this month
                         </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
                         <button
                             onClick={handleFund}
-                            disabled={funding || unassigned <= 0 || totalNeeded === 0}
+                            disabled={funding || unassigned <= 0 || targetsNeed === 0}
                             className={smallBtn}
                         >
                             {funding ? "…" : "Fund targets"}
