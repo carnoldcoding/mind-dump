@@ -31,7 +31,6 @@ import PageHeader from "../../components/common/PageHeader";
 import Loader from "../../components/common/Loader";
 import { ReviewCover } from "../../components/review/ReviewCover";
 import { useReviews, isUnfinished, type Review } from "../../store/reviews";
-import { byNewestCompleted } from "../../utils/completionDate";
 import { reviewPath } from "../../utils/categories";
 import { useRevealSignal } from "../../hooks/useRevealSignal";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
@@ -39,32 +38,12 @@ import { cascade, wipe } from "../../utils/motion";
 import { usePanelHeight } from "../../hooks/usePanelHeight";
 import { Panel } from "../../components/common/Panel";
 import { Link } from "react-router";
+import { ACTIVITIES, activityLabel, nowLists, ratingCaption } from "./lists";
 
 // The panel's own title. Held here rather than inline because the reveal
 // timeline and the heading have to agree on it — Decode scrambles *toward* the
 // text the element already carries.
 const PANEL_TITLE = "CURRENT VIEW PANEL";
-
-// How many queued Reviews the up-next section shows before handing off to the
-// Backlog, and how many finished ones the last section carries.
-const UP_NEXT_CAP = 5;
-const RECENTLY_FINISHED_CAP = 5;
-
-// Grouped by what you're doing with it, not by what kind of thing it is —
-// "playing" and "reading" are different activities (story 2). The addresses
-// these map to live in utils/categories.
-const ACTIVITIES = [
-    { type: "game", label: "PLAYING" },
-    { type: "cinema", label: "WATCHING" },
-    { type: "book", label: "READING" },
-] as const;
-
-const activityLabel = (review: Review): string =>
-    ACTIVITIES.find(activity => activity.type === review.type)?.label ?? review.type.toUpperCase();
-
-// Absence, not falsiness — a finished thing rated 0 was rated.
-const ratingCaption = (review: Review): string | undefined =>
-    review.rating != null ? `${review.rating} ★` : undefined;
 
 /**
  * One row of a menu list: glyph, name, right-aligned value.
@@ -294,25 +273,7 @@ const Now = () => {
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
     const keyOf = (review: Review) => `${review.type}-${review.slug}`;
 
-    const inProgress = useMemo(
-        () => ACTIVITIES.flatMap(activity =>
-            reviews.filter(r => r.status === 'active' && r.type === activity.type),
-        ),
-        [reviews],
-    );
-
-    const queued = useMemo(
-        () => reviews.filter(r => r.status === 'todo').slice(0, UP_NEXT_CAP),
-        [reviews],
-    );
-
-    const recentlyFinished = useMemo(
-        () => reviews
-            .filter(r => r.status === 'done')
-            .sort(byNewestCompleted)
-            .slice(0, RECENTLY_FINISHED_CAP),
-        [reviews],
-    );
+    const { inProgress, queued, recentlyFinished } = useMemo(() => nowLists(reviews), [reviews]);
 
     // In list order, so "the first row" means the same thing to the detail
     // pane as it does to the eye.
