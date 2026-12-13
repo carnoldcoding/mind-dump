@@ -10,7 +10,7 @@ import { lifecycleBars, needsYou, releaseYear, type Band } from './library';
 import { keyOf, type Library } from './useLibrary';
 import { usePulse, useShelfFlip } from './motion';
 
-export const TYPE_ICON: Record<string, string> = {
+const TYPE_ICON: Record<string, string> = {
     game: 'game-controller-sharp',
     cinema: 'videocam-sharp',
     book: 'book-sharp',

@@ -3,12 +3,7 @@ import { useLocation } from 'react-router';
 import { useStageState } from '../../context/BootSequenceContext';
 import { useRevealTimeline } from '../../hooks/useRevealTimeline';
 import { decode, fade } from '../../utils/motion';
-
-/** The page name boot decodes, from the address. */
-export const bootName = (pathname: string): string => {
-    const first = pathname.split('/').filter(Boolean)[0];
-    return (first ?? 'current').toUpperCase();
-};
+import { bootName } from './bootName';
 
 /**
  * Boot on a phone, over the triangle grid: the bar wipes in at 'borders'

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PhoneScreen, PublicBar } from '../../../components/phone';
-import { useReviews, type Review } from '../../../store/reviews';
-import { writtenSections } from '../../../utils/critique';
+import { useReviews } from '../../../store/reviews';
+import { libraryStatusLine } from './libraryStatusLine';
 import { useRevealSignal } from '../../../hooks/useRevealSignal';
 import { useRevealTimeline } from '../../../hooks/useRevealTimeline';
 import { domino } from '../../../utils/motion';
@@ -26,13 +26,6 @@ const APPS: { id: SystemApp; label: string; what: string }[] = [
     { id: 'mind', label: 'Mind', what: 'Teaching sessions and the Quest map.' },
     { id: 'finances', label: 'Finances', what: 'Envelopes, Transactions, and the month.' },
 ];
-
-/** `<n> started · <n> unwritten`: unwritten is `done` with no Critique section. */
-export const libraryStatusLine = (reviews: Review[]): string => {
-    const started = reviews.filter(r => r.status === 'active').length;
-    const unwritten = reviews.filter(r => r.status === 'done' && writtenSections(r).length === 0).length;
-    return `${started} started · ${unwritten} unwritten`;
-};
 
 const useClock = () => {
     const [now, setNow] = useState(() => new Date());
