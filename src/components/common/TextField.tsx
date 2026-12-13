@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useId } from "react";
+import { plainText } from "./plainText";
 
 interface TextFieldProps {
   label: string;
@@ -10,9 +11,11 @@ interface TextFieldProps {
   autofillData?: string[];
   /** Offer every suggestion in an empty field, not only after typing. */
   suggestWhenEmpty?: boolean;
+  /** No spell check or autocorrect: for names no dictionary knows. */
+  plain?: boolean;
 }
 
-export const TextField = ({ label, value, onChange, disabled, altBg, type, autofillData, suggestWhenEmpty }: TextFieldProps) => {
+export const TextField = ({ label, value, onChange, disabled, altBg, type, autofillData, suggestWhenEmpty, plain }: TextFieldProps) => {
   const id = useId();
   const [filteredData, setFilteredData] = useState<string[]>([]);
   const [isFocused, setIsFocused] = useState(false);
@@ -71,6 +74,7 @@ export const TextField = ({ label, value, onChange, disabled, altBg, type, autof
     <div className="border border-nier-150 flex h-12 relative w-full">
       <input
         id={id}
+        {...plainText(plain)}
         type={type || 'text'}
         value={value}
         onChange={(e) => handleInputChange(e.target.value)}

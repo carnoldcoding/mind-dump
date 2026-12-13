@@ -1,17 +1,21 @@
 import { useId } from "react";
+import { plainText } from "./plainText";
 
 interface NumTextFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** No spell check or autocorrect. */
+  plain?: boolean;
 }
 
-export const NumTextField = ({ label, value, onChange }: NumTextFieldProps) => {
+export const NumTextField = ({ label, value, onChange, plain }: NumTextFieldProps) => {
   const id = useId();
   return (
     <div className="border border-nier-150 flex h-12 relative w-full">
       <input
         id={id}
+        {...plainText(plain)}
         type="text"
         value={value}
         inputMode="numeric"

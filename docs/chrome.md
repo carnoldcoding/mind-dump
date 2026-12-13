@@ -92,7 +92,7 @@ the space inside its own box rather than using a real border, so a clip-path
 wipe over the parent reveals the rule along with everything else instead of
 letting it pop in afterwards.
 
-Worn by the nav bar, the footer band, and the Review editor's section bar.
+Worn by the nav bar and the footer band. The Review editor's section bar is a Split's dark divider instead (see "Phone"), with the Dossier beside the form.
 
 ### Inverted
 

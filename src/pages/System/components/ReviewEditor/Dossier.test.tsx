@@ -1,0 +1,98 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { render, screen, cleanup, act, fireEvent, waitFor, within } from "@testing-library/react";
+import { ReviewModal } from "./ReviewModal";
+import { makeReview } from "../../../../test/reviews";
+import { backend } from "../../../../api/backend";
+
+vi.mock("../../../../api/backend", () => ({
+    backend: {
+        getCreators: vi.fn(),
+        getReviews: vi.fn(),
+        saveReview: vi.fn(),
+        deleteReview: vi.fn(),
+        getAudioTracks: vi.fn(),
+        getImages: vi.fn(),
+        deleteAudioTrack: vi.fn(),
+        deleteImage: vi.fn(),
+        uploadUrl: vi.fn(),
+    },
+}));
+const mocked = vi.mocked(backend);
+
+const nioh = makeReview("Nioh", { type: "game", status: "active", slug: "nioh", creator: "Team Ninja", review: { story: "Written." } });
+
+const openEditor = async () => {
+    mocked.getCreators.mockResolvedValue([]);
+    mocked.getReviews.mockResolvedValue([nioh]);
+    mocked.getAudioTracks.mockResolvedValue([]);
+    mocked.getImages.mockResolvedValue([]);
+    mocked.saveReview.mockResolvedValue({ id: "id-Nioh" });
+    render(<ReviewModal isOpen setIsOpen={() => {}} onReviewAdded={() => {}} editingReview={nioh} />);
+    await waitFor(() => expect(mocked.getImages).toHaveBeenCalled());
+    await act(async () => {});
+};
+
+const dossier = () => screen.getByRole("complementary", { name: "Review dossier" });
+
+beforeEach(() => {
+    vi.stubEnv("VITE_DISABLE_ANIMATIONS", "true");
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.clearAllMocks();
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllEnvs(); });
+
+describe("the editor's Dossier (spec R2–R5, R12)", () => {
+    it("shows a changed Title and Creator before any save", async () => {
+        await openEditor();
+        fireEvent.change(screen.getByLabelText("Creator"), { target: { value: "Koei Tecmo" } });
+        fireEvent.change(screen.getByLabelText("Title"), { target: { value: "Nioh Remastered" } });
+        await act(async () => { vi.advanceTimersByTime(700); });
+        expect(within(dossier()).getByText("Koei Tecmo")).toBeTruthy();
+        expect(within(dossier()).getByText("NIOH REMASTERED")).toBeTruthy();
+        expect(mocked.saveReview).not.toHaveBeenCalled();
+    });
+
+    it("opens Critique on the section a chip names, with that section focused", async () => {
+        await openEditor();
+        fireEvent.click(within(dossier()).getByRole("button", { name: /gameplay/i }));
+        await act(async () => {});
+        expect(screen.getByRole("tab", { name: /critique/i }).getAttribute("aria-selected")).toBe("true");
+        const field = document.querySelector('[data-field="gameplay"] textarea');
+        expect(field).not.toBeNull();
+        expect(document.activeElement).toBe(field);
+    });
+
+    it("marks a written section apart from an unwritten one", async () => {
+        await openEditor();
+        expect(within(dossier()).getByRole("button", { name: /story/i }).getAttribute("data-written")).toBe("true");
+        expect(within(dossier()).getByRole("button", { name: /gameplay/i }).getAttribute("data-written")).toBe("false");
+    });
+});
+
+describe("no spell check in the editor (spec R13)", () => {
+    const textFields = () => [...document.querySelectorAll<HTMLElement>('[role="dialog"] input:not([type="file"]):not([type="date"]):not([type="number"]), [role="dialog"] textarea')];
+
+    it("turns off spell check and autocorrect in every Data and Critique field", async () => {
+        await openEditor();
+        const data = textFields();
+        expect(data.length).toBeGreaterThan(3);
+        fireEvent.click(screen.getByRole("tab", { name: /critique/i }));
+        await act(async () => {});
+        const all = [...data, ...textFields()];
+        for (const field of all) {
+            expect(field.getAttribute("spellcheck")).toBe("false");
+            expect(field.getAttribute("autocorrect")).toBe("off");
+        }
+    });
+
+    it("turns them off in the Mod editor too", async () => {
+        await openEditor();
+        fireEvent.click(screen.getByRole("tab", { name: /mods/i }));
+        await act(async () => {});
+        fireEvent.click(screen.getByRole("button", { name: /add/i }));
+        await act(async () => {});
+        const fields = [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-label="Mod"] input, [role="dialog"][aria-label="Mod"] textarea')];
+        expect(fields.length).toBe(4);
+        for (const field of fields) expect(field.getAttribute("spellcheck")).toBe("false");
+    });
+});
