@@ -6,7 +6,7 @@ type TabBarProps = {
     onSelect: (id: TabId) => void;
     /** Reported so the hint bar can describe what the pointer is over. */
     onHover: (id: TabId | undefined) => void;
-    /** A short count after a tab's label, such as Critique's `2/4`. */
+    /** A short count after a tab's label, such as Mods'. Never on Critique (CONTEXT.md). */
     badges?: Partial<Record<TabId, string>>;
 };
 

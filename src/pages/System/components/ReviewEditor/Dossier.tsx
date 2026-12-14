@@ -68,6 +68,8 @@ export const Dossier = ({
     const scope = useRef<HTMLElement>(null);
     const shown = (useSettledTitle(title, typingTitle) || 'New Review').toUpperCase();
     const year = releaseDate?.slice(0, 4);
+    const written = sections.filter(section => critique[section]?.trim());
+    const unwritten = sections.find(section => !critique[section]?.trim());
 
     useRevealTimeline(true, (tl) => { scanWipe(tl, '[data-dossier-cover]'); }, scope, [imagePath]);
     useRevealTimeline(true, (tl) => { decode(tl, '[data-dossier-title]', shown); }, scope, [shown]);
@@ -92,23 +94,30 @@ export const Dossier = ({
                     {typeof rating === 'number' && rating > 0 && <Pips value={rating} />}
                 </div>
                 <div className={`flex gap-1 mt-1 ${small ? 'overflow-x-auto no-scrollbar' : 'flex-wrap'}`}>
-                    {sections.map(section => {
-                        const written = Boolean(critique[section]?.trim());
-                        return (
-                            <button
-                                key={section}
-                                type="button"
-                                data-written={written}
-                                aria-label={`${section}, ${written ? 'written' : 'not written yet'}`}
-                                onClick={() => onSection(section)}
-                                {...hint(written ? `Opens the ${section} section.` : `Starts the ${section} section.`)}
-                                className={`flex items-center gap-1.5 h-8 px-2 flex-shrink-0 text-label uppercase tracking-widest whitespace-nowrap ${CLIP} ${
-                                    written ? 'bg-nier-dark text-nier-text-light' : 'border border-dashed border-nier-dark/45 text-nier-text-dark/70'}`}
-                            >
-                                <span aria-hidden="true">{SECTION_GLYPH[section] ?? '▪'}</span>{section}
-                            </button>
-                        );
-                    })}
+                    {/* Written sections only, and no count: CONTEXT.md draws an
+                        unwritten section as nothing and never makes a Critique
+                        a fraction. ＋ is the way into the rest. */}
+                    {written.map(section => (
+                        <button
+                            key={section}
+                            type="button"
+                            aria-label={section}
+                            onClick={() => onSection(section)}
+                            {...hint(`Opens the ${section} section.`)}
+                            className={`flex items-center gap-1.5 h-8 px-2 flex-shrink-0 bg-nier-dark text-nier-text-light text-label uppercase tracking-widest whitespace-nowrap ${CLIP}`}
+                        >
+                            <span aria-hidden="true">{SECTION_GLYPH[section] ?? '▪'}</span>{section}
+                        </button>
+                    ))}
+                    {unwritten && (
+                        <button
+                            type="button"
+                            aria-label="Add a section"
+                            onClick={() => onSection(unwritten)}
+                            {...hint('Adds a section to the Critique.')}
+                            className={`flex items-center h-8 px-2.5 flex-shrink-0 border border-dashed border-nier-dark/45 text-label uppercase tracking-widest whitespace-nowrap ${CLIP}`}
+                        >＋ section</button>
+                    )}
                 </div>
             </div>
             {!small && (

@@ -71,28 +71,37 @@ describe("the editor's Dossier (spec R2–R5, R12)", () => {
 
     it("clears the chip's hint once the chip is pressed", async () => {
         await openEditor();
-        const chip = within(dossier()).getByRole("button", { name: /gameplay/i });
+        const chip = within(dossier()).getByRole("button", { name: /story/i });
         fireEvent.mouseEnter(chip);
-        expect(screen.getByText("Starts the gameplay section.")).toBeTruthy();
+        expect(screen.getByText("Opens the story section.")).toBeTruthy();
         fireEvent.click(chip);
         await act(async () => {});
-        expect(screen.queryByText("Starts the gameplay section.")).toBeNull();
+        expect(screen.queryByText("Opens the story section.")).toBeNull();
     });
 
     it("opens Critique on the section a chip names, with that section focused", async () => {
         await openEditor();
-        fireEvent.click(within(dossier()).getByRole("button", { name: /gameplay/i }));
+        fireEvent.click(within(dossier()).getByRole("button", { name: /story/i }));
         await act(async () => {});
         expect(screen.getByRole("tab", { name: /critique/i }).getAttribute("aria-selected")).toBe("true");
-        const field = document.querySelector('[data-field="gameplay"] textarea');
+        const field = document.querySelector('[data-field="story"] textarea');
         expect(field).not.toBeNull();
         expect(document.activeElement).toBe(field);
     });
 
-    it("marks a written section apart from an unwritten one", async () => {
+    // CONTEXT.md: a Critique is never a fraction, and an unwritten section is drawn as nothing.
+    it("shows a chip only for a written section, and no count of sections", async () => {
         await openEditor();
-        expect(within(dossier()).getByRole("button", { name: /story/i }).getAttribute("data-written")).toBe("true");
-        expect(within(dossier()).getByRole("button", { name: /gameplay/i }).getAttribute("data-written")).toBe("false");
+        expect(within(dossier()).getByRole("button", { name: /story/i })).toBeTruthy();
+        expect(within(dossier()).queryByRole("button", { name: /gameplay|graphics|sound/i })).toBeNull();
+        expect(screen.getByRole("tab", { name: /critique/i }).textContent).not.toMatch(/\d/);
+    });
+
+    it("opens Critique on the first unwritten section from the ＋ chip", async () => {
+        await openEditor();
+        fireEvent.click(within(dossier()).getByRole("button", { name: "Add a section" }));
+        await act(async () => {});
+        expect(document.activeElement).toBe(document.querySelector('[data-field="gameplay"] textarea'));
     });
 });
 
@@ -116,7 +125,7 @@ describe("no spell check in the editor (spec R13)", () => {
         await openEditor();
         fireEvent.click(screen.getByRole("tab", { name: /mods/i }));
         await act(async () => {});
-        fireEvent.click(screen.getByRole("button", { name: /add/i }));
+        fireEvent.click(screen.getByRole("button", { name: /^\+ add$/i }));
         await act(async () => {});
         const fields = [...document.querySelectorAll<HTMLElement>('[role="dialog"][aria-label="Mod"] input, [role="dialog"][aria-label="Mod"] textarea')];
         expect(fields.length).toBe(4);
