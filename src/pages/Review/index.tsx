@@ -3,7 +3,7 @@ import { ReviewCard } from "../../components/review/ReviewCard";
 import { Fragment, useState, useRef } from "react";
 import Loader from "../../components/common/Loader";
 import { type Review as ReviewRecord } from "../../store/reviews";
-import { useStageState } from "../../context/BootSequenceContext";
+import { useStageState } from "../../context/bootSequence";
 import { useRevealTimeline } from "../../hooks/useRevealTimeline";
 import { cascade, wipe } from "../../utils/motion";
 import { usePanelHeight } from "../../hooks/usePanelHeight";

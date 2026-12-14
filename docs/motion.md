@@ -177,6 +177,9 @@ All stepped, so they move like the rest of the chrome rather than gliding.
 | Scan-wipe (`scanWipe`, `SCAN_WIPE`) | 0.4, `steps(8)`, clip from the top | a cover: the Library head, Current's top, the Review page on a phone |
 | Card wipe (`cardWipe`, `CARD_WIPE`) | 0.26, `steps(6)`, stagger 0.025, first 12 cards | a Category shelf's cards on first load or a Category change (phone) |
 | Shelf FLIP (`useStepFlip`) | 0.36, `steps(6)` | a Category shelf's cards moving after a search or filter change (phone) |
+| Editor tab body (`stepIn`, `ReviewModal.tsx`) | 0.28, `steps(6)` | the Review editor's form when a tab opens; it replaced the rows' Domino |
+| Dossier cover (`scanWipe`, `ReviewEditor/Dossier.tsx`) | 0.4, `steps(8)` | the editor's cover, on open and when Image Path changes |
+| Dossier title (`decode`) | Decode | the editor's title, on open and 600 ms after typing in Title stops, not on each key |
 | Cursor blink (`hooks/useLoopTimeline.ts`) | 1.0, `steps(1)`, repeats | the caret in Search and Journal on a phone |
 | Square pulse (`useLoopTimeline`) | 1.2, `steps(2)`, each square 0.3 after the one before, repeats | the three squares in Journal on a phone |
 

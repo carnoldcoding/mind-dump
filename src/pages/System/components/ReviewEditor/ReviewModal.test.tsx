@@ -3,6 +3,7 @@ import { render, screen, cleanup, act, fireEvent, waitFor } from "@testing-libra
 import { ReviewModal } from "./ReviewModal";
 import { makeReview } from "../../../../test/reviews";
 import { backend } from "../../../../api/backend";
+import type { Review } from "../../../../store/reviews";
 
 vi.mock("../../../../api/backend", () => ({
     backend: {
@@ -25,7 +26,7 @@ const mocked = vi.mocked(backend);
 // typed since the last autosave. The fix routes every close path through the
 // flush, so this asserts the behaviour rather than the wiring — type, close,
 // and the newest value reaches saveReview.
-const openEditor = async (stored?: Record<string, unknown>) => {
+const openEditor = async (stored?: Review) => {
     mocked.getCreators.mockResolvedValue([]);
     mocked.getReviews.mockResolvedValue(stored ? [stored] : []);
     mocked.getAudioTracks.mockResolvedValue([]);
@@ -134,12 +135,14 @@ describe("ReviewModal opening place", () => {
         <ReviewModal isOpen setIsOpen={() => {}} onReviewAdded={() => {}} editingReview={nioh} {...props} />
     );
 
+    // The tab's label, without the count a tab can carry after it.
     const selectedTab = () =>
-        screen.getAllByRole("tab").find(tab => tab.getAttribute("aria-selected") === "true")?.textContent;
+        screen.getAllByRole("tab").find(tab => tab.getAttribute("aria-selected") === "true")?.firstChild?.textContent;
 
     /** The textarea of a Critique section, found by the label drawn over it. */
+    // By the row's field name: the Dossier's chips carry the section's name too.
     const sectionField = (section: string) =>
-        screen.getByText(section).parentElement?.querySelector("textarea");
+        document.querySelector<HTMLTextAreaElement>(`[data-field="${section}"] textarea`);
 
     it("opens on Data when no tab is asked for", async () => {
         render(editor());

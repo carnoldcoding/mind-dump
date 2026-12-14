@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { backend } from "../../api/backend";
 import { normaliseReview } from "../../store/reviews";
-import type { AudioTrack } from "../../types";
+import type { AudioTrack, Screenshot } from "../../types";
 
 export type Mod = { name: string; author?: string; url?: string; notes?: string };
-export type Screenshot = { _id: string; url: string; title?: string };
+export type { Screenshot };
 
 /** The section names a Review page shows, keyed by the Critique field. */
 export const reviewPropMap = {

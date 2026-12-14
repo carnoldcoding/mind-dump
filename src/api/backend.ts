@@ -2,7 +2,8 @@
 // makes — URL construction, JSON parsing, error shape — goes through here
 // instead of being rebuilt at each call site.
 import config from "../config";
-import type { AudioTrack } from "../types";
+import type { AudioTrack, Screenshot } from "../types";
+import type { Review } from "../store/reviews";
 import type { MindQuest, MindDiscipline, MindEvent, MindSession, MindTurn } from "../types/mind";
 import type { AssignmentInput, FinanceData, ScheduleInput, Target, TransactionInput } from "../types/finances";
 import type { BodyData, Movement, MovementInput, Phase, RoutineItem, Session, SetValues, Slot, WorkoutKey } from "../types/body";
@@ -69,16 +70,17 @@ export const backend = {
 
     // ── Reviews ───────────────────────────────────────────────────────
     getReviews: (params?: { type?: string; slug?: string; title?: string }) =>
-        request<any[]>("/api/posts", { params }),
+        request<Review[]>("/api/posts", { params }),
     getCreators: (type: string) => request<string[]>("/api/posts/get_creators", { params: { type } }),
     saveReview: (payload: Record<string, unknown>, isUpdate: boolean) =>
-        request<any>(isUpdate ? "/api/posts/update_post" : "/api/posts/add_post", {
+        // add_post answers with the id it inserted; update_post with nothing the app reads.
+        request<{ id?: string | number } | null>(isUpdate ? "/api/posts/update_post" : "/api/posts/add_post", {
             ...gated,
             method: "POST",
             body: JSON.stringify(payload),
         }),
     deleteReview: (slug: string) =>
-        request<any>("/api/posts/remove_post", { ...gated, method: "POST", body: JSON.stringify({ slug }) }),
+        request<unknown>("/api/posts/remove_post", { ...gated, method: "POST", body: JSON.stringify({ slug }) }),
 
     // ── Metadata lookup ───────────────────────────────────────────────
     // Gated: these spend quota against third-party APIs and write to our own
@@ -127,12 +129,12 @@ export const backend = {
 
     // ── Audio ─────────────────────────────────────────────────────────
     getAudioTracks: (postId: string) => request<AudioTrack[]>("/api/audio", { params: { post_id: postId } }),
-    deleteAudioTrack: (id: string) => request<any>(`/api/audio/${id}`, { ...gated, method: "DELETE" }),
+    deleteAudioTrack: (id: string) => request<unknown>(`/api/audio/${id}`, { ...gated, method: "DELETE" }),
 
     // ── Images ────────────────────────────────────────────────────────
     getImages: (postId: string, type = "screenshot") =>
-        request<any[]>("/api/images", { params: { post_id: postId, type } }),
-    deleteImage: (id: string) => request<any>(`/api/images/${id}`, { ...gated, method: "DELETE" }),
+        request<Screenshot[]>("/api/images", { params: { post_id: postId, type } }),
+    deleteImage: (id: string) => request<unknown>(`/api/images/${id}`, { ...gated, method: "DELETE" }),
 
     // Raw URL for the XHR-based upload flows (need progress events, so they
     // can't go through fetch-based `request`). Both callers (audio/image

@@ -16,7 +16,7 @@ Read these before making non-trivial changes:
 - `npm run build-strict` — typecheck + build (use this, not `npm run build`, to catch type errors)
 - `npm run lint`
 - `npm run test` — Vitest
-- `node scripts/lint-budget.mjs` — the lint gate CI runs. Fails only if a branch *adds* eslint errors; the repo's existing 69 are recorded in `.eslint-budget`. Under budget, lower it with `--update`
+- `node scripts/lint-budget.mjs` — the lint gate CI runs. Fails only if a branch *adds* eslint errors; the budget in `.eslint-budget` is 0, so any new error fails it. `npm run lint` exits 0 too (two react-hooks warnings remain)
 
 ## CI
 

@@ -1,12 +1,6 @@
-import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
+import { useState, useEffect, type ReactNode } from 'react';
 import { backend } from '../api/backend';
-
-interface TrustedDeviceContextType {
-  trusted: boolean;
-  loading: boolean;
-}
-
-const TrustedDeviceContext = createContext<TrustedDeviceContextType | undefined>(undefined);
+import { TrustedDeviceContext } from './trustedDevice';
 
 // Last known trust result, cached so a returning trusted device can seed the
 // initial state synchronously — before the boot timeline binds its nav-item
@@ -48,12 +42,4 @@ export const TrustedDeviceProvider = ({ children }: { children: ReactNode }) => 
       {children}
     </TrustedDeviceContext.Provider>
   );
-};
-
-export const useTrustedDevice = () => {
-  const context = useContext(TrustedDeviceContext);
-  if (!context) {
-    throw new Error('useTrustedDevice must be used within TrustedDeviceProvider');
-  }
-  return context;
 };

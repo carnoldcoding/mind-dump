@@ -2,9 +2,11 @@
 // the window: one bar on top, then the screen's own regions, separated by dark
 // bands. Nothing here draws a panel with an offset shadow.
 import { useMemo, useRef, useState, type ReactNode } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { OPENED_FROM_SYSTEM_HOME } from './systemHome';
+import { raiseKeyboard } from './keyboard';
 import { navItems } from '../layout/NavItems';
-import { useTrustedDevice } from '../../context/TrustedDeviceContext';
+import { useTrustedDevice } from '../../context/trustedDevice';
 import { useReviews } from '../../store/reviews';
 import { readoutsFor } from '../../utils/readouts';
 import { useSearch } from '../search/useSearch';
@@ -51,11 +53,17 @@ export const BarKey = ({ label, children, on, onClick, to, edge = 'l' }: KeyProp
        : <button type="button" aria-label={label} aria-pressed={on} onClick={onClick} className={keyClass(on, edge)}>{children}</button>;
 
 /** The four-square mark: back to System home. */
-export const HomeKey = () => (
-    <BarKey to="/system" label="System home" edge="r">
-        <span aria-hidden="true" className="grid grid-cols-2 gap-0.5">{[0, 1, 2, 3].map(i => <span key={i} className="w-1.5 h-1.5 bg-nier-dark" />)}</span>
-    </BarKey>
-);
+export const HomeKey = () => {
+    const location = useLocation();
+    const navigate = useNavigate();
+    const fromHome = (location.state as Record<string, unknown> | null)?.[OPENED_FROM_SYSTEM_HOME] === true;
+    const goHome = () => (fromHome ? navigate(-1) : navigate('/system', { replace: true }));
+    return (
+        <BarKey label="System home" edge="r" onClick={goHome}>
+            <span aria-hidden="true" className="grid grid-cols-2 gap-0.5">{[0, 1, 2, 3].map(i => <span key={i} className="w-1.5 h-1.5 bg-nier-dark" />)}</span>
+        </BarKey>
+    );
+};
 
 export const BackKey = ({ to, onClick }: { to?: string; onClick?: () => void }) => (
     <BarKey to={to} onClick={onClick} label="Back" edge="r"><span className="text-heading">◀</span></BarKey>
@@ -80,7 +88,7 @@ export const PublicBar = ({ title, sub, back }: { title: ReactNode; sub?: ReactN
                         <span aria-hidden="true" className="flex flex-col gap-1">{[0, 1, 2].map(i => <span key={i} className="w-5 h-0.5 bg-nier-dark block" />)}</span>
                     </BarKey>
                 )}
-                right={<BarKey label="Search" onClick={search.open}><SearchGlyph /></BarKey>}
+                right={<BarKey label="Search" onClick={() => { raiseKeyboard(); search.open(); }}><SearchGlyph /></BarKey>}
             />
             {menu && <PhoneMenu onClose={() => setMenu(false)} />}
         </>

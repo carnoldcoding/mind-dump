@@ -1,13 +1,18 @@
+import { plainText } from "./plainText";
+
 interface BigTextFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** No spell check or autocorrect: for names no dictionary knows. */
+  plain?: boolean;
 }
 
-export const BigTextField = ({ label, value, onChange }: BigTextFieldProps) => {
+export const BigTextField = ({ label, value, onChange, plain }: BigTextFieldProps) => {
   return (
     <div className="border border-nier-150 flex relative w-full min-h-32">
-      <textarea 
+      <textarea
+        {...plainText(plain)}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder=" " 

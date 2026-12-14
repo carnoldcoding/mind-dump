@@ -4,7 +4,7 @@ import { DateField } from "../../../../components/common/DateField"
 import { MutliSelectField } from "../../../../components/common/MultiSelectField"
 import { BigTextField } from "../../../../components/common/BigTextField"
 import { ImageTextField } from "../../../../components/common/ImageTextField"
-import { useState, useEffect, useRef, type ReactNode } from "react"
+import { useState, useEffect, useRef } from "react"
 import { Button } from "../../../../components/common/Button"
 import { backend } from "../../../../api/backend"
 import { useMediaUpload } from "./useMediaUpload"
@@ -19,6 +19,7 @@ import { useRetained } from "../../../../hooks/useRetained"
 import ModModal from "./ModModal"
 import type { Mod } from "./ModModal"
 import type { AudioTrack } from "../../../../types"
+import type { Review as StoredReview } from "../../../../store/reviews"
 import { SECTION_GLYPH, sectionsFor } from "../../../../utils/critique"
 import AudioPlayer from "../../../ReviewDetail/AudioPlayer"
 import { Modal } from "../../../../components/common/Modal"
@@ -26,7 +27,8 @@ import { TabBar } from "./TabBar"
 import { FieldRow } from "./FieldRow"
 import { DEFAULT_TAB, hintFor, resolveTab, tabsFor, type TabId } from "./tabs"
 import { useRevealTimeline } from "../../../../hooks/useRevealTimeline"
-import { cascade, domino } from "../../../../utils/motion"
+import { cascade, stepIn } from "../../../../utils/motion"
+import { Dossier } from "./Dossier"
 import { useIsPhone } from "../../../../hooks/useIsPhone"
 import { SheetButton } from "./SheetButton"
 
@@ -37,42 +39,45 @@ const GAME_GENRE_FIELDS: { kind: GameGenreKind; hintKey: string; label: string }
     { kind: 'playMode', hintKey: 'playModes', label: 'Play mode' },
 ];
 
-interface BaseReview<TType extends string, TReview> {
+/** A Critique: one written section per name the Category uses (utils/critique). */
+type Critique = Record<string, string>;
+type Category = 'game' | 'cinema' | 'book';
+
+/** The editor's form state. camelCase; the record it saves is snake_case. */
+type Review = {
     title: string;
     slug: string;
-    type: TType;
+    type: Category;
     creator: string;
     description: string;
     releaseDate: string;
     dateStarted: string;
     dateCompleted: string;
     genres: string[];
-    review: TReview;
+    review: Critique;
     rating: number;
     imagePath: string;
     status: string;
-}
+};
 
-interface GameReviewDetails   { story: string; gameplay: string; graphics: string; sound: string; }
-interface CinemaReviewDetails { story: string; cinematography: string; casting: string; sound: string; }
-interface BookReviewDetails   { story: string; world: string; characters: string; writing: string; }
+/** The stored fields the editor reads that the shared Review type leaves loose. */
+type ReviewRecord = StoredReview & {
+    description?: string;
+    developers?: string[];
+    director?: string;
+    author?: string;
+    review?: Critique;
+    mods?: Mod[];
+};
 
-interface GameReview   extends BaseReview<'game',   GameReviewDetails>   {}
-interface CinemaReview extends BaseReview<'cinema', CinemaReviewDetails> {}
-interface BookReview   extends BaseReview<'book',   BookReviewDetails>   {}
-
-type Review     = GameReview | CinemaReview | BookReview;
 type SaveStatus = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 
-/** The phone sheet's one scrolling body. On a desktop the children stand on their own. */
-const BodyScroll = ({ phone, children }: { phone: boolean; children: ReactNode }) =>
-    phone ? <div className="flex-1 min-h-0 overflow-y-auto flex flex-col">{children}</div> : <>{children}</>;
 
 interface Arguments {
     isOpen: boolean;
-    setIsOpen: any;
-    onReviewAdded: any;
-    editingReview?: any;
+    setIsOpen: (open: boolean) => void;
+    onReviewAdded: () => void;
+    editingReview?: StoredReview | null;
     /** The tab to open on. Applied on each open; defaults to Data. */
     initialTab?: TabId;
     /**
@@ -82,14 +87,17 @@ interface Arguments {
     initialSection?: string;
 }
 
+/** Words in a Critique section, for the count beside its label. */
+const wordCount = (text?: string) => (text?.trim() ? text.trim().split(/\s+/).length : 0);
+
 const EMPTY_REVIEW: Partial<Review> = {
     title: '', slug: '', description: '', releaseDate: '', dateStarted: '', dateCompleted: '',
-    creator: '', genres: [], review: {} as any, rating: 0, imagePath: '', status: '',
+    creator: '', genres: [], review: {}, rating: 0, imagePath: '', status: '',
 };
 
 export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, initialTab, initialSection }: Arguments) => {
     const phone = useIsPhone();
-    const [type, setType]               = useState<'game' | 'cinema' | 'book'>('game');
+    const [type, setType]               = useState<Category>('game');
     const [review, setReview]           = useState<Partial<Review>>(EMPTY_REVIEW);
     const [creatorList, setCreatorList] = useState<string[]>([]);
     const [saveStatus, setSaveStatus]   = useState<SaveStatus>('idle');
@@ -121,6 +129,10 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     initialSectionRef.current = initialSection;
     /** The Critique section still to focus, once its field is on screen. */
     const pendingSection = useRef<string | null>(null);
+    /** Counts the Dossier's section presses, so a press on the open tab still focuses. */
+    const [sectionAsks, setSectionAsks] = useState(0);
+    /** What the Dossier's pointer is over, for the hint line. */
+    const [dossierHint, setDossierHint] = useState<string | null>(null);
 
     /**
      * The id of a Review this modal created, so Media stops being dead on a
@@ -164,7 +176,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     const edited = useRef(false);
 
     // The editor's state is camelCase; the record is snake_case.
-    const fillFrom = (record: NonNullable<Arguments['editingReview']>) => {
+    const fillFrom = (stored: StoredReview) => {
+        const record = stored as ReviewRecord;
         setReview({
             title:         record.title         || '',
             slug:          record.slug          || '',
@@ -180,12 +193,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
             dateCompleted: record.date_completed || '',
             creator:       record.creator || record.developers?.[0] || record.director || record.author || '',
             genres:        record.genres        || [],
-            review:        record.review        || {} as any,
+            review:        record.review        || {},
             rating:        record.rating        || 0,
             imagePath:     record.image_path    || '',
             status:        record.status        || '',
         });
-        setType(record.type || 'game');
+        setType((record.type || 'game') as Category);
         setMods(record.mods ?? []);
     };
 
@@ -337,21 +350,21 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     };
 
     // ── Field handlers ───────────────────────────────────────────────
-    const handleFieldChange = (field: string, value: any) => {
+    const handleFieldChange = (field: string, value: string | number | string[]) => {
         edited.current = true;
         const previousStatus = review.status;
 
         if (sectionsFor(type).includes(field)) {
             setReview(prev => ({
                 ...prev,
-                review: { ...(prev.review as any), [field]: value },
+                review: { ...prev.review, [field]: value as string },
             }));
             return;
         }
 
         // Auto-generate slug from title (until user edits slug manually)
         if (field === 'title' && !slugManual) {
-            setReview(prev => ({ ...prev, title: value, slug: generateSlug(value) }));
+            setReview(prev => ({ ...prev, title: value as string, slug: generateSlug(value as string) }));
             return;
         }
 
@@ -359,10 +372,10 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
         // the Backlog's status control applies it too, and it used to be
         // written out at both.
         if (field === 'status') {
-            const stamped = datesForTransition(previousStatus, value);
+            const stamped = datesForTransition(previousStatus, value as string);
             setReview(prev => ({
                 ...prev,
-                status: value,
+                status: value as string,
                 // The editor's state is camelCase; the record is snake_case.
                 // Keyed on the field's PRESENCE, not its truth: un-starting
                 // returns date_started: '' to clear it, and a truthiness guard
@@ -383,10 +396,10 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     };
 
     const handleTypeChange = (newType: string) => {
-        const t = newType as 'game' | 'cinema' | 'book';
+        const t = newType as Category;
         edited.current = true;
         setType(t);
-        const reviewDefaults: Record<'game' | 'cinema' | 'book', any> = {
+        const reviewDefaults: Record<Category, Critique> = {
             game:   { story: '', gameplay: '', graphics: '', sound: '' },
             cinema: { story: '', cinematography: '', casting: '', sound: '' },
             book:   { story: '', world: '', characters: '', writing: '' },
@@ -469,19 +482,27 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     const reviewId: string | null = editingReview?._id ?? createdId;
     const tabs = tabsFor({ type, saved: !!reviewId });
     const activeTab = resolveTab(chosenTab, tabs);
-    const hint = hintFor({ field: focusedField, tab: activeTab, tabs, hovered: hoveredTab });
+    const hint = dossierHint ?? hintFor({ field: focusedField, tab: activeTab, tabs, hovered: hoveredTab });
+    const sections = sectionsFor(type);
+    const openSection = (section: string) => {
+        pendingSection.current = section;
+        // A tap may never send mouseleave, so the chip's hint goes with the press.
+        setDossierHint(null);
+        setChosenTab('critique');
+        setSectionAsks(n => n + 1);
+    };
 
-    // The rows of whichever section is open arrive one after another. Rebuilt
-    // on the tab, which is what replays it — a different section is a different
-    // entrance. The panel carries data-reveal-own, so the article Cascade below
-    // steps over it and leaves this Domino to run on tab switches.
+    // The open tab's form steps in. Rebuilt on the tab, which is what replays
+    // it: a different section is a different entrance. The panel and the
+    // Dossier carry data-reveal-own, so the article Cascade below steps over
+    // them and leaves each to run its own timeline.
     //
     // `ready` is true rather than gated on the boot signal: the modal is not
     // part of the page's reveal, and Modal has already played it in.
     const panelScope = useRef<HTMLDivElement>(null);
     useRevealTimeline(
         isOpen,
-        (timeline) => domino(timeline, '[data-tab-row]'),
+        (timeline) => { if (panelScope.current) stepIn(timeline, panelScope.current); },
         panelScope,
         [activeTab, isOpen],
     );
@@ -518,9 +539,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
         pendingSection.current = null;
         field.scrollIntoView?.({ block: 'nearest' });
         field.focus({ preventScroll: true });
-    }, [isOpen, activeTab, type]);
+    }, [isOpen, activeTab, type, sectionAsks]);
 
     if (!isOpen) return null;
+
+    // A Data row that spans both desktop columns.
+    const span = phone ? '' : 'col-span-2';
 
     // Upload controls: 40 px keys on a phone, for a thumb.
     const ctl = phone ? 'h-10' : 'h-9';
@@ -541,7 +565,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
             dismissOnOutsidePress={false}
             label="Review"
             backdropClassName="z-[110] overflow-y-auto flex flex-col items-center justify-start sm:justify-center p-2 sm:p-4"
-            className="w-full max-w-4xl"
+            className="w-full max-w-5xl"
         >
             {/* One height whatever the section. The frame is the constant and
                 its contents change inside it, so the bar and the hint line do
@@ -584,10 +608,38 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                 </div>
                 )}
 
-                {/* On a phone the tabs sit at the top of one scrolling body
-                    with the fields, so the body is the only thing that scrolls. */}
-                <BodyScroll phone={phone}>
-                <TabBar tabs={tabs} active={activeTab} onSelect={setChosenTab} onHover={setHoveredTab} />
+                {/* The Dossier keeps the Review in view: a column on a desktop,
+                    the top band on a phone (spec R1, R10). Only the form under
+                    the tab divider scrolls. */}
+                <div className={phone ? 'flex-1 min-h-0 flex flex-col' : 'flex-1 min-h-0 grid grid-cols-[15rem_minmax(0,1fr)]'}>
+                <div className={phone
+                    ? 'h-[calc((100dvh-3rem)*0.3)] flex-shrink-0 overflow-hidden p-3 bg-nier-100'
+                    : 'overflow-y-auto p-4 bg-nier-150/30 border-r border-nier-150'}>
+                    <Dossier
+                        title={review.title || ''}
+                        type={type}
+                        releaseDate={review.releaseDate}
+                        creator={review.creator}
+                        status={review.status}
+                        rating={Number(review.rating) || undefined}
+                        imagePath={review.imagePath}
+                        sections={sections}
+                        critique={review.review ?? {}}
+                        counts={{ genres: review.genres?.length ?? 0, mods: type === 'game' ? mods.length : null, screenshots: images.length, soundtrack: tracks.length }}
+                        onSection={openSection}
+                        onHint={setDossierHint}
+                        small={phone}
+                        typingTitle={focusedField === 'title'}
+                    />
+                </div>
+                <div className="flex-1 min-h-0 flex flex-col">
+                <TabBar
+                    tabs={tabs}
+                    active={activeTab}
+                    onSelect={setChosenTab}
+                    onHover={setHoveredTab}
+                    badges={type === 'game' ? { mods: String(mods.length) } : {}}
+                />
 
                 <div
                     ref={panelScope}
@@ -596,13 +648,14 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                     id={`review-panel-${activeTab}`}
                     aria-labelledby={`review-tab-${activeTab}`}
                     className={phone
-                        ? 'px-3 pt-3 pb-4 flex flex-col gap-3'
-                        : 'overflow-y-auto flex-1 px-4 py-4 flex flex-col gap-3'}
+                        ? 'flex-1 min-h-0 overflow-y-auto px-3 pt-3 pb-4 flex flex-col gap-3'
+                        : 'flex-1 min-h-0 overflow-y-auto px-4 py-4 flex flex-col gap-3'}
                 >
                     {activeTab === 'data' && (
-                        <>
-                            <FieldRow field="title" onFocusField={setFocusedField}>
-                                <TextField
+                        // Two columns on a desktop (spec R7): the long fields span both.
+                        <div className={phone ? 'flex flex-col gap-3' : 'grid grid-cols-2 gap-x-4 gap-y-3'}>
+                            <FieldRow field="title" onFocusField={setFocusedField} className={span}>
+                                <TextField plain
                                     label="Title"
                                     value={review.title || ''}
                                     onChange={(v: string) => handleFieldChange('title', v)}
@@ -610,7 +663,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="slug" onFocusField={setFocusedField}>
-                                <TextField label="Slug" value={review.slug || ''} onChange={handleSlugChange} />
+                                <TextField plain label="Slug" value={review.slug || ''} onChange={handleSlugChange} />
                                 {!slugManual && review.slug && (
                                     <p className="text-label text-nier-text-dark/40 px-1 leading-none pt-0.5">auto-generated</p>
                                 )}
@@ -628,7 +681,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="creator" onFocusField={setFocusedField}>
-                                <TextField
+                                <TextField plain
                                     label="Creator"
                                     value={review.creator || ''}
                                     autofillData={creatorList}
@@ -645,7 +698,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             </FieldRow>
 
                             <FieldRow field="rating" onFocusField={setFocusedField}>
-                                <NumTextField
+                                <NumTextField plain
                                     label="Rating"
                                     value={review.rating?.toString() || ''}
                                     onChange={(v) => handleFieldChange('rating', v)}
@@ -664,7 +717,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             {type === 'game' ? GAME_GENRE_FIELDS.map(({ kind, hintKey, label }) => (
                                 // One field per kind, all writing the one
                                 // genres list — the split only eases authoring.
-                                <FieldRow key={kind} field={hintKey} onFocusField={setFocusedField}>
+                                <FieldRow key={kind} field={hintKey} onFocusField={setFocusedField} className={span}>
                                     <MutliSelectField
                                         label={label}
                                         options={gameGenreKinds[kind]}
@@ -673,7 +726,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                     />
                                 </FieldRow>
                             )) : (
-                                <FieldRow field="genres" onFocusField={setFocusedField}>
+                                <FieldRow field="genres" onFocusField={setFocusedField} className={span}>
                                     <MutliSelectField
                                         label="Genres"
                                         options={genreOptions}
@@ -683,22 +736,22 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 </FieldRow>
                             )}
 
-                            <FieldRow field="imagePath" onFocusField={setFocusedField}>
-                                <ImageTextField
+                            <FieldRow field="imagePath" onFocusField={setFocusedField} className={span}>
+                                <ImageTextField plain
                                     label="Image Path"
                                     value={review.imagePath || ''}
                                     onChange={(v) => handleFieldChange('imagePath', v)}
                                 />
                             </FieldRow>
 
-                            <FieldRow field="description" onFocusField={setFocusedField}>
-                                <TextField
+                            <FieldRow field="description" onFocusField={setFocusedField} className={span}>
+                                <TextField plain
                                     label="Description"
                                     value={review.description || ''}
                                     onChange={(v: string) => handleFieldChange('description', v)}
                                 />
                             </FieldRow>
-                        </>
+                        </div>
                     )}
 
                     {/* A Category offers at most four sections and requires
@@ -706,18 +759,24 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         marks a section absent. See CONTEXT.md. */}
                     {activeTab === 'critique' && sectionsFor(type).map((field) => (
                         <FieldRow key={field} field={field} onFocusField={setFocusedField}>
-                            <BigTextField
+                            <div className="relative">
+                            {/* The section's length beside its label (spec R8). */}
+                            <span className="absolute right-2 -top-2 z-10 px-1 bg-nier-100-lighter text-eyebrow tabular-nums text-nier-text-dark/50">
+                                {wordCount(review.review?.[field])} words
+                            </span>
+                            <BigTextField plain
                                 // A phone names the section with its glyph, as the Library chips do.
                                 label={phone && SECTION_GLYPH[field] ? `${SECTION_GLYPH[field]} ${field}` : field}
-                                value={(review.review as any)?.[field] || ''}
+                                value={review.review?.[field] || ''}
                                 onChange={(v) => handleFieldChange(field, v)}
                             />
+                            </div>
                         </FieldRow>
                     ))}
 
                     {activeTab === 'mods' && (
                         <>
-                            <div data-tab-row className="flex items-center justify-between">
+                            <div className="flex items-center justify-between">
                                 <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
                                     Mods{mods.length > 0 ? ` (${mods.length})` : ''}
                                 </span>
@@ -733,12 +792,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 )}
                             </div>
                             {mods.length === 0 ? (
-                                <p data-tab-row className="text-label text-nier-text-dark/35 italic">No mods added.</p>
+                                <p className="text-label text-nier-text-dark/35 italic">No mods added.</p>
                             ) : (
                                 <ul className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
                                     {mods.map((mod, i) => phone ? (
                                         // No hover on a phone, so edit and remove always show.
-                                        <li key={i} data-tab-row className="flex items-center gap-2 px-2 h-14">
+                                        <li key={i} className="flex items-center gap-2 px-2 h-14">
                                             <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                                                 <span className="text-body text-nier-text-dark truncate">{mod.name}</span>
                                                 {mod.author && <span className="text-label text-nier-text-dark/50 truncate">{mod.author}</span>}
@@ -757,7 +816,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                             >✕</button>
                                         </li>
                                     ) : (
-                                        <li key={i} data-tab-row className="flex items-center justify-between gap-3 px-3 py-2 group hover:bg-nier-150/20 transition-colors">
+                                        <li key={i} className="flex items-center justify-between gap-3 px-3 py-2 group hover:bg-nier-150/20 transition-colors">
                                             <div className="flex flex-col gap-0.5 min-w-0">
                                                 <span className="text-body text-nier-text-dark truncate">{mod.name}</span>
                                                 {mod.author && <span className="text-label text-nier-text-dark/50">{mod.author}</span>}
@@ -781,12 +840,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
 
                     {activeTab === 'media' && (
                         <>
-                            <span data-tab-row className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
+                            <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50">
                                 Screenshots{images.length > 0 ? ` (${images.length})` : ''}
                             </span>
 
                             {images.length > 0 && (
-                                <div data-tab-row className={phone ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-3 sm:grid-cols-4 gap-2'}>
+                                <div className={phone ? 'grid grid-cols-3 gap-1' : 'grid grid-cols-3 sm:grid-cols-4 gap-2'}>
                                     {images.map(img => (
                                         <div key={img._id} className="relative group aspect-video bg-nier-150/20 overflow-hidden">
                                             <a href={img.url} target="_blank" rel="noreferrer">
@@ -816,7 +875,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 </div>
                             )}
 
-                            <div data-tab-row className="flex flex-col gap-1.5">
+                            <div className="flex flex-col gap-1.5">
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <div
                                         className={`sm:flex-1 flex items-center gap-2 px-3 ${ctl} border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors`}
@@ -831,6 +890,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                         {imgFiles.length <= 1 && (
                                             <input
                                                 type="text"
+                                                spellCheck={false}
+                                                autoCorrect="off"
                                                 placeholder="Title (opt)"
                                                 value={imgTitle}
                                                 onChange={e => setImgTitle(e.target.value)}
@@ -876,12 +937,12 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 />
                             </div>
 
-                            <span data-tab-row className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50 border-t border-nier-150 pt-4">
+                            <span className="text-eyebrow uppercase tracking-widest text-nier-text-dark/50 border-t border-nier-150 pt-4">
                                 Soundtrack{tracks.length > 0 ? ` (${tracks.length})` : ''}
                             </span>
 
                             {tracks.length > 0 && (
-                                <ul data-tab-row className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
+                                <ul className="flex flex-col divide-y divide-nier-150/30 border border-nier-150">
                                     {tracks.map((track, i) => phone ? (
                                         // Two lines on a phone: the player needs the width,
                                         // and remove always shows.
@@ -916,7 +977,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                 </ul>
                             )}
 
-                            <div data-tab-row className="flex flex-col gap-1.5">
+                            <div className="flex flex-col gap-1.5">
                                 <div className="flex flex-col sm:flex-row gap-2">
                                     <div
                                         className={`sm:flex-1 flex items-center gap-2 px-3 ${ctl} border border-dashed border-nier-150 cursor-pointer hover:bg-nier-150/20 transition-colors`}
@@ -930,6 +991,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                                     <div className="flex gap-2">
                                         <input
                                             type="text"
+                                            spellCheck={false}
+                                            autoCorrect="off"
                                             placeholder="Title"
                                             value={uploadTitle}
                                             onChange={e => setUploadTitle(e.target.value)}
@@ -965,7 +1028,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                         </>
                     )}
                 </div>
-                </BodyScroll>
+                </div>
+                </div>
 
                 {/* The bottom band. It describes, in the flat third person the
                     reference uses, and the actions sit at the other end of it.
@@ -983,6 +1047,8 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <input
                                 autoFocus
                                 aria-label="Slug to confirm"
+                                spellCheck={false}
+                                autoCorrect="off"
                                 className="h-10 px-2 bg-nier-100-lighter border border-nier-150 outline-none focus:border-nier-dark text-body"
                                 type="text"
                                 value={deleteInput}
@@ -1024,6 +1090,9 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                             <div className="flex gap-2 items-center">
                                 <input
                                     autoFocus
+                                    aria-label="Slug to confirm"
+                                    spellCheck={false}
+                                    autoCorrect="off"
                                     className="focus:outline focus:border-nier-dark border border-nier-150 flex-1 px-2 py-2 text-body bg-nier-100-lighter"
                                     type="text"
                                     value={deleteInput}

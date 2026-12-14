@@ -1,15 +1,20 @@
+import { plainText } from "./plainText";
+
 interface ImageTextFieldProps {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** No spell check or autocorrect: for paths no dictionary knows. */
+  plain?: boolean;
 }
 
-export const ImageTextField = ({ label, value, onChange }: ImageTextFieldProps) => {
+export const ImageTextField = ({ label, value, onChange, plain }: ImageTextFieldProps) => {
     return (
         <div className="w-full flex gap-4">
             <div className="border border-nier-150 flex h-12 relative w-full">
-                <input 
-                    type="text" 
+                <input
+                    {...plainText(plain)}
+                    type="text"
                     value={value}
                     onChange={(e) => onChange(e.target.value)}
                     placeholder=" " 

@@ -2,6 +2,7 @@
 // Review's small head and status screen on top, the sorts on the divider,
 // the facet chips, then the banded shelf.
 import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BarKey, Divider, PhoneBar, PhoneScreen } from '../../../../components/phone';
 import { useRevealSignal } from '../../../../hooks/useRevealSignal';
 import { useRevealTimeline } from '../../../../hooks/useRevealTimeline';
@@ -42,9 +43,13 @@ export const LibraryPhone = () => {
     const [row, setRow] = useState<'capture' | 'search' | null>(null);
     // Search's text lives only while its row is open, so a hidden query never
     // narrows the shelf and ✕ always clears and closes in one press.
+    // Opening search renders its row inside the tap (flushSync), so the field's
+    // autoFocus lands while iOS still counts the tap and raises the keyboard.
     const toggle = (which: 'capture' | 'search') => {
         if (row === 'search') lib.setQuery('');
-        setRow(r => (r === which ? null : which));
+        const next = row === which ? null : which;
+        if (next === 'search') flushSync(() => setRow(next));
+        else setRow(next);
     };
     const searchOpen = row === 'search';
 
