@@ -484,7 +484,6 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
     const activeTab = resolveTab(chosenTab, tabs);
     const hint = dossierHint ?? hintFor({ field: focusedField, tab: activeTab, tabs, hovered: hoveredTab });
     const sections = sectionsFor(type);
-    const writtenCount = sections.filter(section => review.review?.[section]?.trim()).length;
     const openSection = (section: string) => {
         pendingSection.current = section;
         // A tap may never send mouseleave, so the chip's hint goes with the press.
@@ -639,7 +638,7 @@ export const ReviewModal = ({ isOpen, setIsOpen, onReviewAdded, editingReview, i
                     active={activeTab}
                     onSelect={setChosenTab}
                     onHover={setHoveredTab}
-                    badges={{ critique: `${writtenCount}/${sections.length}`, ...(type === 'game' ? { mods: String(mods.length) } : {}) }}
+                    badges={type === 'game' ? { mods: String(mods.length) } : {}}
                 />
 
                 <div
