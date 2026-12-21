@@ -26,9 +26,22 @@ export function signedAmount(r: { kind: Transaction["kind"]; amount: number }): 
     return `${r.kind === "income" ? "+" : "−"}${formatCents(r.amount)}`;
 }
 
-/** "1st, 15th · Income": when a schedule records, and where to. */
+/** "2026-12-25" → "Dec 25". */
+function shortDate(iso: string): string {
+    return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+}
+
+function scheduleRepeat(s: Schedule): string {
+    if (!s.everyWeeks) return s.days.map(ordinal).join(", ");
+    return `${s.everyWeeks === 1 ? "Every week" : `Every ${s.everyWeeks} weeks`}, next ${shortDate(s.nextDue)}`;
+}
+
+/**
+ * "1st, 15th · Income" or "Every 2 weeks, next Dec 25 · Income": when a
+ * schedule records, and where to.
+ */
 export function scheduleWhen(s: Schedule, nameOf: (id: string | null) => string): string {
-    return `${s.days.map(ordinal).join(", ")} · ${s.kind === "income" ? "Income" : nameOf(s.envelopeId)}`;
+    return `${scheduleRepeat(s)} · ${s.kind === "income" ? "Income" : nameOf(s.envelopeId)}`;
 }
 
 /** An Envelope's name by id, or "" when it has none. */

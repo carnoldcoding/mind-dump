@@ -178,3 +178,25 @@ export const MonthPicker = ({ label, onPrev, onNext, nextDisabled }: {
         <button onClick={onNext} disabled={nextDisabled} aria-label="Next month" className={smallBtn}>›</button>
     </div>
 );
+
+/** Two or more choices side by side, one of them picked. */
+export const ChoiceToggle = <T extends string>({ options, value, onChange }: {
+    options: readonly { value: T; label: string }[];
+    value: T;
+    onChange: (v: T) => void;
+}) => (
+    <div className="flex gap-2">
+        {options.map(o => (
+            <button
+                key={o.value}
+                onClick={() => onChange(o.value)}
+                aria-pressed={value === o.value}
+                className={`flex-1 text-label uppercase tracking-wide px-4 min-h-11 border border-nier-dark cursor-pointer transition-colors ${
+                    value === o.value ? "bg-nier-text-dark text-nier-100-lighter" : "text-nier-text-dark hover:bg-nier-150/50"
+                }`}
+            >
+                {o.label}
+            </button>
+        ))}
+    </div>
+);

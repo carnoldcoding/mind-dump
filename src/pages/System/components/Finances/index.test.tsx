@@ -49,7 +49,7 @@ const sample = (over: Partial<FinanceData> = {}): FinanceData => ({
         { _id: "t1", date: "2026-10-01", amount: 300000, kind: "income", envelopeId: null, payee: "Paycheck", note: "", startingBalance: false, scheduleId: "s1" },
     ],
     assignments: [{ _id: "a1", date: "2026-10-01", amount: 40000, envelopeId: "g", sourceEnvelopeId: null }],
-    schedules: [{ _id: "s1", payee: "Paycheck", amount: 300000, kind: "income", envelopeId: null, note: "", days: [1, 15], lastRecorded: "2026-10-15" }],
+    schedules: [{ _id: "s1", payee: "Paycheck", amount: 300000, kind: "income", envelopeId: null, note: "", days: [1, 15], lastRecorded: "2026-10-15", nextDue: "2026-11-01" }],
     summary: { unassigned: 260000, envelopes: { g: { balance: -3000, needed: 0, gap: 0 }, f: { balance: 0, needed: 0, gap: 0 } } },
     ...over,
 });
@@ -260,6 +260,61 @@ describe("Transactions tab (R23, R25)", () => {
         fireEvent.click(screen.getByRole("button", { name: "Previous month" }));
         expect(screen.getByText("September 2026")).toBeTruthy();
         expect(screen.getByText("No Transactions this month.")).toBeTruthy();
+    });
+});
+
+describe("Schedule form repeat types (week-schedules R8, R9)", () => {
+    const biweekly = { _id: "s1", payee: "Paycheck", amount: 300000, kind: "income" as const, envelopeId: null, note: "", days: [], everyWeeks: 2, startDate: "2026-10-02", lastRecorded: "2026-10-16", nextDue: "2026-10-30" };
+    const openPaycheck = async (data = sample()) => {
+        await renderWindow(data);
+        fireEvent.click(screen.getByRole("button", { name: "Transactions" }));
+        fireEvent.click(await screen.findByRole("button", { name: /Paycheck.*(1st|Every)/ }));
+        return within(await screen.findByRole("dialog", { name: "Edit Schedule" }));
+    };
+
+    it("shows only the fields of the chosen repeat", async () => {
+        const form = await openPaycheck();
+        expect((form.getByLabelText("Days of the month") as HTMLInputElement).value).toBe("1, 15");
+        expect(form.queryByLabelText("Next date")).toBeNull();
+        fireEvent.click(form.getByRole("button", { name: "Every N weeks" }));
+        expect(form.queryByLabelText("Days of the month")).toBeNull();
+        expect(form.getByLabelText("Weeks between")).toBeTruthy();
+        expect(form.getByLabelText("Next date")).toBeTruthy();
+    });
+
+    it("saves a monthly schedule as every 2 weeks", async () => {
+        mocked.updateFinanceSchedule.mockResolvedValue({});
+        const form = await openPaycheck();
+        fireEvent.click(form.getByRole("button", { name: "Every N weeks" }));
+        fireEvent.change(form.getByLabelText("Weeks between"), { target: { value: "2" } });
+        fireEvent.change(form.getByLabelText("Next date"), { target: { value: "2026-10-30" } });
+        fireEvent.click(form.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(mocked.updateFinanceSchedule).toHaveBeenCalledWith("s1", {
+            payee: "Paycheck", note: "", kind: "income", amount: 300000, envelopeId: null, everyWeeks: 2, startDate: "2026-10-30",
+        }, "2026-10-20"));
+    });
+
+    it("opens on the next date still due, so a save keeps the rhythm", async () => {
+        mocked.updateFinanceSchedule.mockResolvedValue({});
+        const form = await openPaycheck(sample({ schedules: [biweekly] }));
+        expect((form.getByLabelText("Weeks between") as HTMLInputElement).value).toBe("2");
+        expect((form.getByLabelText("Next date") as HTMLInputElement).value).toBe("2026-10-30");
+        fireEvent.click(form.getByRole("button", { name: "Save" }));
+        await waitFor(() => expect(mocked.updateFinanceSchedule).toHaveBeenCalledWith("s1", expect.objectContaining({ everyWeeks: 2, startDate: "2026-10-30" }), "2026-10-20"));
+    });
+
+    it("refuses a next date in the past and an interval outside 1 to 52", async () => {
+        const form = await openPaycheck(sample({ schedules: [biweekly] }));
+        fireEvent.change(form.getByLabelText("Next date"), { target: { value: "2026-10-19" } });
+        fireEvent.click(form.getByRole("button", { name: "Save" }));
+        expect(await form.findByText("Pick a next date, today or later")).toBeTruthy();
+        fireEvent.change(form.getByLabelText("Next date"), { target: { value: "2026-10-20" } });
+        for (const weeks of ["0", "53", "1.5", ""]) {
+            fireEvent.change(form.getByLabelText("Weeks between"), { target: { value: weeks } });
+            fireEvent.click(form.getByRole("button", { name: "Save" }));
+            expect(await form.findByText("Enter a number of weeks, 1–52")).toBeTruthy();
+        }
+        expect(mocked.updateFinanceSchedule).not.toHaveBeenCalled();
     });
 });
 

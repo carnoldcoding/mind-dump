@@ -169,7 +169,7 @@ A monthly amount an Envelope should receive, of one of two kinds:
 - **Add each month** — give the Envelope the amount every month, whatever its balance. Still needed this month: the Target, minus what was assigned this month. For saving up (yearly bills, Investing, Savings).
 
 **Scheduled transaction**:
-A rule that records the same Transaction automatically on fixed days of each month — pay on the 1st and 15th, rent, subscriptions. The recorded Transaction is ordinary and editable.
+A rule that records the same Transaction automatically, either on fixed days of each month (rent, subscriptions) or every N weeks from a date (pay). The recorded Transaction is ordinary and editable.
 
 ### Journal
 
