@@ -42,11 +42,17 @@ describe("signedAmount", () => {
 
 describe("scheduleWhen", () => {
     const schedule = (over: Partial<Schedule>): Schedule => ({
-        _id: "s", payee: "Paycheck", amount: 300000, kind: "income", envelopeId: null, note: "", days: [1, 15], lastRecorded: "", ...over,
+        _id: "s", payee: "Paycheck", amount: 300000, kind: "income", envelopeId: null, note: "", days: [1, 15], lastRecorded: "", nextDue: "2026-11-01", ...over,
     });
 
     it("lists the days and where the money goes", () => {
         expect(scheduleWhen(schedule({}), nameOf)).toBe("1st, 15th · Income");
         expect(scheduleWhen(schedule({ kind: "spending", envelopeId: "g", days: [3] }), nameOf)).toBe("3rd · Groceries");
+    });
+
+    it("gives the interval and the next date for a schedule that repeats by weeks (week-schedules R10)", () => {
+        const weekly = { days: [], startDate: "2026-12-25", nextDue: "2026-12-25" };
+        expect(scheduleWhen(schedule({ ...weekly, everyWeeks: 2 }), nameOf)).toBe("Every 2 weeks, next Dec 25 · Income");
+        expect(scheduleWhen(schedule({ ...weekly, everyWeeks: 1, nextDue: "2027-01-01" }), nameOf)).toBe("Every week, next Jan 1 · Income");
     });
 });

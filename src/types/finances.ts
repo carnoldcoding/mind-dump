@@ -47,8 +47,14 @@ export type Schedule = {
     kind: TransactionKind;
     envelopeId: string | null;
     note: string;
+    /** Days of the month. Empty when the schedule repeats by weeks. */
     days: number[];
+    /** Weeks between dates, counted from `startDate`. Null or absent when monthly. */
+    everyWeeks?: number | null;
+    startDate?: string | null;
     lastRecorded: string;
+    /** The next date it will record. */
+    nextDue: string;
 };
 
 export type FinanceSummary = {
@@ -87,11 +93,13 @@ export type AssignmentInput = {
     sourceEnvelopeId?: string | null;
 };
 
+/** On days of the month, or every N weeks from a date. Never both. */
+export type ScheduleRepeat = { days: number[] } | { everyWeeks: number; startDate: string };
+
 export type ScheduleInput = {
     payee: string;
     amount: number;
     kind: TransactionKind;
     envelopeId?: string | null;
     note?: string;
-    days: number[];
-};
+} & ScheduleRepeat;
