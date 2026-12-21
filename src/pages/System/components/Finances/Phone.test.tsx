@@ -50,7 +50,7 @@ const sample = (): FinanceData => ({
         { _id: "t0", date: "2026-09-03", amount: 2500, kind: "spending", envelopeId: "f", payee: "Arcade", note: "", startingBalance: false, scheduleId: null },
     ],
     assignments: [{ _id: "a1", date: "2026-10-01", amount: 40000, envelopeId: "g", sourceEnvelopeId: null }],
-    schedules: [{ _id: "s1", payee: "Paycheck", amount: 300000, kind: "income", envelopeId: null, note: "", days: [1, 15], lastRecorded: "2026-10-15" }],
+    schedules: [{ _id: "s1", payee: "Paycheck", amount: 300000, kind: "income", envelopeId: null, note: "", days: [1, 15], lastRecorded: "2026-10-15", nextDue: "2026-11-01" }],
     summary: { unassigned: 260000, envelopes: { g: { balance: -3000, needed: 43000, gap: 43000 }, f: { balance: 0, needed: 0, gap: 0 }, o: { balance: 0, needed: 0, gap: 0 } } },
 });
 
@@ -222,6 +222,15 @@ describe("Transactions", () => {
         fireEvent.click(screen.getByRole("button", { name: "Delete" }));
         await waitFor(() => expect(mocked.removeFinanceTransaction).toHaveBeenCalledWith("t2"));
         await waitFor(() => expect(mocked.getFinances).toHaveBeenCalledTimes(2));
+    });
+
+    it("lists a schedule that repeats by weeks, and edits it (week-schedules R11)", async () => {
+        const [paycheck] = sample().schedules;
+        await renderPhone({ ...sample(), schedules: [{ ...paycheck, days: [], everyWeeks: 2, startDate: "2026-10-02", nextDue: "2026-10-30" }] });
+        tab("Transactions");
+        fireEvent.click(screen.getByRole("button", { name: /Every 2 weeks, next Oct 30 · Income/ }));
+        const form = within(await screen.findByRole("dialog", { name: "Edit Schedule" }));
+        expect((form.getByLabelText("Next date") as HTMLInputElement).value).toBe("2026-10-30");
     });
 
     it("opens a schedule's editor from its row", async () => {

@@ -185,7 +185,8 @@ export const backend = {
         financePost("/envelopes/update", { id, ...payload }),
     reorderFinanceEnvelopes: (ids: string[]) => financePost("/envelopes/reorder", { ids }),
     addFinanceSchedule: (payload: ScheduleInput, today: string) => financePost("/schedules/add", { ...payload, today }),
-    updateFinanceSchedule: (id: string, payload: ScheduleInput) => financePost("/schedules/update", { id, ...payload }),
+    updateFinanceSchedule: (id: string, payload: ScheduleInput, today: string) =>
+        financePost("/schedules/update", { id, ...payload, today }),
     removeFinanceSchedule: (id: string) => financePost("/schedules/remove", { id }),
 };
 
