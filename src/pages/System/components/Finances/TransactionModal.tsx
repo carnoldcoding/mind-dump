@@ -3,7 +3,7 @@ import { TextField } from "../../../../components/common/TextField";
 import { DateField } from "../../../../components/common/DateField";
 import { backend } from "../../../../api/backend";
 import { centsToInput, parseDollars, todayIso } from "./money";
-import { EditorModal, EnvelopeSelect, ErrorLine, MoneyField, primaryBtn, secondaryBtn } from "./ui";
+import { ChoiceToggle, EditorModal, EnvelopeSelect, ErrorLine, MoneyField, primaryBtn, secondaryBtn } from "./ui";
 import { errorText } from "./errorText";
 import type { Envelope, Transaction, TransactionKind } from "../../../../types/finances";
 
@@ -17,21 +17,10 @@ type Props = {
     onSaved: () => void;
 };
 
+const KIND_OPTIONS = [{ value: "spending", label: "spending" }, { value: "income", label: "income" }] as const;
+
 export const KindToggle = ({ kind, onChange }: { kind: TransactionKind; onChange: (k: TransactionKind) => void }) => (
-    <div className="flex gap-2">
-        {(["spending", "income"] as const).map(k => (
-            <button
-                key={k}
-                onClick={() => onChange(k)}
-                aria-pressed={kind === k}
-                className={`flex-1 text-label uppercase tracking-wide px-4 min-h-11 border border-nier-dark cursor-pointer transition-colors ${
-                    kind === k ? "bg-nier-text-dark text-nier-100-lighter" : "text-nier-text-dark hover:bg-nier-150/50"
-                }`}
-            >
-                {k}
-            </button>
-        ))}
-    </div>
+    <ChoiceToggle options={KIND_OPTIONS} value={kind} onChange={onChange} />
 );
 
 // The full form (R24): spending or income, any date, a note, and the one-off
