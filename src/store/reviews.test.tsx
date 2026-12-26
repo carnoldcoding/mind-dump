@@ -167,9 +167,7 @@ describe("ordering by when I finished something", () => {
         render(<LibraryWindow />);
         await screen.findByText("Old Game New Finish");
 
-        fireEvent.click(screen.getByRole("button", { name: /recent/i }));
-
-        // Most recently finished first, which is the opposite of release order.
+        // It opens on Recent: most recently finished first, which is the opposite of release order.
         expect(precedes("Old Game New Finish", "New Game Old Finish")).toBe(true);
 
         // Flipped, the oldest finish leads.
