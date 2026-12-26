@@ -48,9 +48,9 @@ describe('needsYou', () => {
     });
 });
 
-describe('opening controls (D9)', () => {
-    it('open on Stage All, Category Any, sort Rating', () => {
-        expect(NO_CONTROLS).toMatchObject({ stage: 'all', category: null, sort: 'rating', reversed: false, query: '' });
+describe('opening controls (library-rows R9)', () => {
+    it('open on Stage All, Category Any, sort Recent, newest first', () => {
+        expect(NO_CONTROLS).toMatchObject({ stage: 'all', category: null, sort: 'recent', reversed: false, query: '' });
     });
 });
 
@@ -120,6 +120,44 @@ describe('sorts', () => {
 
     it('a stage facet narrows the shelf', () => {
         expect(titles(applyLibrary(ALL, controls({ stage: 'needs', sort: 'title' }), TODAY))).toEqual(['Bloodborne', 'Dune']);
+    });
+});
+
+// The later of the capture and the last stage change (library-rows R10–R12).
+describe('Recent', () => {
+    const recent = (rs: Review[], reversed = false) => titles(applyLibrary(rs, controls({ sort: 'recent', reversed }), TODAY));
+    const heading = (r: Review) => bandsOf([r], 'recent', TODAY)[0].label;
+
+    const oldFinish = review({ title: 'Old Finish', status: 'done', _id: idAt(2026, 12, 10), date_completed: '2019-05-01' });
+    const noFinish = review({ title: 'No Finish', status: 'done', _id: idAt(2026, 11, 20) });
+    const noStart = review({ title: 'No Start', status: 'active', _id: idAt(2026, 12, 5) });
+
+    it('puts a new capture first when its finish date is older', () => {
+        expect(recent([C, oldFinish])).toEqual(['Old Finish', 'Celeste']);
+        expect(heading(oldFinish)).toBe('DEC 2026');
+    });
+
+    it('uses the capture date when the stage has no date', () => {
+        expect(recent([B, noFinish, noStart, E])).toEqual(['No Start', 'No Finish', 'Bloodborne', 'Eraserhead']);
+        expect(heading(noStart)).toBe('DEC 2026');
+        expect(heading(noFinish)).toBe('NOV 2026');
+        expect(heading(E)).toBe('No date');
+    });
+
+    it('orders one day by capture time, last captured first, and reverses it', () => {
+        const later = (_id: string, seconds: number) => (parseInt(_id.slice(0, 8), 16) + seconds).toString(16) + _id.slice(8);
+        const noon = idAt(2026, 12, 9);
+        const first = review({ title: 'First', _id: noon });
+        const second = review({ title: 'Second', _id: later(noon, 60) });
+        const third = review({ title: 'Third', _id: later(noon, 120) });
+        expect(recent([second, first, third])).toEqual(['Third', 'Second', 'First']);
+        expect(recent([second, first, third], true)).toEqual(['First', 'Second', 'Third']);
+    });
+
+    it('leaves the days in stage on the stage date', () => {
+        expect(daysInStage(noStart, TODAY)).toBeUndefined();
+        expect(daysInStage(review({ title: 'Y', status: 'done', _id: idAt(2026, 12, 10), date_completed: '2026-12-03' }), TODAY)).toBe(10);
+        expect(titles(applyLibrary([noStart, B], controls({ sort: 'waiting' }), TODAY))).toEqual(['Bloodborne', 'No Start']);
     });
 });
 

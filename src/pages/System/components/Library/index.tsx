@@ -96,7 +96,7 @@ const LibraryWindow = () => {
         <>
             <Panel wrapperRef={scope} wrapperClassName="h-full" className="bg-nier-100 border border-nier-150 h-full" frameRef={panelRef}>
                 <div ref={root} tabIndex={-1} className="p-4 flex flex-col gap-3 flex-1 min-h-0 outline-none">
-                    <Capture reviews={lib.reviews} />
+                    <Capture reviews={lib.reviews} onCaptured={lib.captured} />
                     <div className="flex gap-4 flex-1 min-h-0">
                         <Rail lib={lib} />
                         <div className="w-[22rem] lg:w-[25rem] flex-shrink-0 flex flex-col gap-2 min-h-0">

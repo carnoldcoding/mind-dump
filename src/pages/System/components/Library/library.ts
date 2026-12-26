@@ -22,7 +22,7 @@ export const STAGES: { key: Stage; label: string }[] = [
 export const CATEGORY_KEYS: CategoryKey[] = ['game', 'cinema', 'book'];
 
 export const SORTS: { key: SortKey; label: string; short: string; hint: string }[] = [
-    { key: 'recent', label: 'Recent', short: 'NEW', hint: 'Orders by the last change of stage, newest first.' },
+    { key: 'recent', label: 'Recent', short: 'NEW', hint: 'Orders by the last capture or change of stage, newest first.' },
     { key: 'waiting', label: 'Waiting', short: 'WAIT', hint: 'Orders by time in the current stage, longest first.' },
     { key: 'rating', label: 'Rating', short: 'RATE', hint: 'Orders by score, highest first. Unrated last.' },
     { key: 'title', label: 'Title', short: 'A–Z', hint: 'Orders by title, A to Z.' },
@@ -39,8 +39,8 @@ export type LibraryControls = {
     query: string;
 };
 
-/** The facets the Library opens on (D9). */
-export const NO_CONTROLS: LibraryControls = { stage: 'all', category: null, sort: 'rating', reversed: false, query: '' };
+/** The facets the Library opens on: the newest work first (library-rows R9). */
+export const NO_CONTROLS: LibraryControls = { stage: 'all', category: null, sort: 'recent', reversed: false, query: '' };
 
 /** A Review that is `active`, or `done` with no Critique section written (R7). */
 export const needsYou = (review: Review): boolean =>
@@ -84,6 +84,16 @@ const stageChangedDay = (review: Review): number | undefined => {
     return capturedDay(review);
 };
 
+/**
+ * The day Recent orders by: the later of the capture and the last stage change
+ * (library-rows R10). A game captured today is recent whatever its finish date
+ * says, and so is an old queued game started today.
+ */
+const recentDay = (review: Review): number | undefined => {
+    const days = [capturedDay(review), stageChangedDay(review)].filter((day): day is number => day !== undefined);
+    return days.length ? Math.max(...days) : undefined;
+};
+
 /** Whole days in the current stage, or undefined when its date is not known (D10). */
 export const daysInStage = (review: Review, today: Date): number | undefined => {
     const from = stageChangedDay(review);
@@ -102,7 +112,7 @@ export const releaseYear = (review: Review): number | undefined => {
 const sortValue = (sort: SortKey, review: Review, today: Date): number | string | undefined => {
     switch (sort) {
         case 'recent': {
-            const day = stageChangedDay(review);
+            const day = recentDay(review);
             return day === undefined ? undefined : -day;
         }
         case 'waiting': {
@@ -120,6 +130,10 @@ const sortValue = (sort: SortKey, review: Review, today: Date): number | string 
     }
 };
 
+/** Breaks a tie on Recent: the last captured first (library-rows R11). */
+const byCapture = (a: Review, b: Review): number =>
+    (capturedAt(b._id)?.getTime() ?? 0) - (capturedAt(a._id)?.getTime() ?? 0);
+
 /** The shelf: the facets and search applied, then sorted (R7–R9, R18a). */
 export function applyLibrary(reviews: Review[], controls: LibraryControls, today: Date): Review[] {
     const kept = matching(reviews, controls.query).filter(inCategory(controls.category)).filter(inStage(controls.stage));
@@ -130,7 +144,7 @@ export function applyLibrary(reviews: Review[], controls: LibraryControls, today
         const order = typeof a.value === 'string'
             ? (a.value as string).localeCompare(b.value as string)
             : (a.value as number) - (b.value as number);
-        return order || a.index - b.index;
+        return order || (controls.sort === 'recent' ? byCapture(a.review, b.review) : 0) || a.index - b.index;
     });
     if (controls.reversed) known.reverse();
     return [...known, ...unknown].map(k => k.review);
@@ -152,7 +166,7 @@ const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', '
 export function bandOf(review: Review, sort: SortKey, today: Date): string {
     switch (sort) {
         case 'recent': {
-            const day = stageChangedDay(review);
+            const day = recentDay(review);
             if (day === undefined) return 'No date';
             const date = new Date(day * DAY);
             return `${MONTHS[date.getUTCMonth()]} ${date.getUTCFullYear()}`;

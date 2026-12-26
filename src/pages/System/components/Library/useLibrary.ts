@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { invalidateReviews, useReviews, type Review } from '../../../../store/reviews';
+import { invalidateReviews, useReviews, useReviewsStore, type Review } from '../../../../store/reviews';
 import { backend } from '../../../../api/backend';
 import { datesForTransition } from '../../../../utils/lifecycle';
 import type { TabId } from '../ReviewEditor/tabs';
@@ -50,6 +50,21 @@ export function useLibrary() {
     const setSort = (sort: SortKey) =>
         setControls(c => (c.sort === sort ? { ...c, reversed: !c.reversed } : { ...c, sort, reversed: false }));
 
+    /**
+     * Reloads after a capture and selects the new Review (library-rows R13).
+     * The new one is the id the list did not hold before: a remake can share
+     * its original's slug. A failed reload brings no new id, so nothing moves.
+     */
+    const captured = async () => {
+        const before = new Set(useReviewsStore.getState().reviews.map(r => r._id));
+        await invalidateReviews();
+        const added = useReviewsStore.getState().reviews.filter(r => !before.has(r._id));
+        const newest = applyLibrary(added, NO_CONTROLS, today)[0];
+        if (!newest) return;
+        setControls(c => applyLibrary([newest], c, today).length ? c : { ...NO_CONTROLS, sort: c.sort, reversed: c.reversed });
+        setSelectedKey(keyOf(newest));
+    };
+
     /** Moves a Review one stage on, stamping its dates the way the editor does (R3). */
     const advance = useCallback(async (review: Review) => {
         const to = review.status === 'todo' ? 'active' : review.status === 'active' ? 'done' : null;
@@ -85,6 +100,7 @@ export function useLibrary() {
         setQuery,
         stageCount: (stage: Stage) => stageCount(reviews, controls, stage),
         categoryCount: (category: CategoryKey | null) => categoryCount(reviews, controls, category),
+        captured,
         advance,
         moveError,
         editor,
