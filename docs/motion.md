@@ -164,8 +164,8 @@ All stepped, so they move like the rest of the chrome rather than gliding.
 
 | Motion | Value | Sets |
 |---|---|---|
-| Stepped FLIP move (`FLIP_MOVE`) | 0.36, `steps(6)` | a Library card sliding to its new place after a sort or a facet change |
-| FLIP enter (`FLIP_ENTER`) | 0.26, `steps(6)`, stagger 0.025, the wave stops growing after 12 cards | a card new to the shelf, clip-wiping in; on the first fill every card, so the shelf has its own entrance |
+| Stepped FLIP move (`FLIP_MOVE`) | 0.36, `steps(6)` | a Library card, or a row on a phone, sliding to its new place after a sort or a facet change |
+| FLIP enter (`FLIP_ENTER`) | 0.26, `steps(6)`, stagger 0.025, the wave stops growing after 12 cards | a card or row new to the shelf, clip-wiping in; on the first fill every card, so the shelf has its own entrance |
 | Hold bar (`HOLD_STEPS` × `HOLD_STEP_MS`, `HoldBar.tsx`) | 8 × 90 ms = 720 ms | the held press that moves a stage; release before the end empties it. A timer, not a tween, so it runs with motion off |
 | Lifecycle bar growth | 0.4, `steps(8)`, CSS transition | a bar's width when the selection changes (a Response) |
 | Pulsing square (`hooks/usePulse.ts`) | 0.6 per half, `steps(1)`, repeats, stops when motion is off | the end of the live lifecycle bar, and the selected node of Mind's graph on a phone |

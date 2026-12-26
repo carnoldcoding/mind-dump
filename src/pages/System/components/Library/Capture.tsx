@@ -17,7 +17,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { backend, type MetadataCandidate } from "../../../../api/backend";
-import { invalidateReviews, type Review } from "../../../../store/reviews";
+import type { Review } from "../../../../store/reviews";
 import { generateSlug } from "../../../../utils/slug";
 import { CATEGORIES } from "../../../../utils/categories";
 import { SelectField } from "../../../../components/common/SelectField";
@@ -40,8 +40,8 @@ type LookupState =
 type Props = {
     /** Every Review, so anything already captured can be named before writing. */
     reviews: Review[];
-    /** Called after a capture is saved, so a phone can close the row (R41). */
-    onCaptured?: () => void;
+    /** Called after a capture is saved. The owner reloads the Reviews and selects the new one. */
+    onCaptured: () => void;
 };
 
 const optionId = (candidate: MetadataCandidate, index: number) =>
@@ -160,8 +160,7 @@ export const Capture = ({ reviews, onCaptured }: Props) => {
 
             setTitle('');
             setLookup({ status: 'idle' });
-            invalidateReviews();
-            onCaptured?.();
+            onCaptured();
         } catch {
             setError('Could not capture that — the write failed.');
         } finally {
