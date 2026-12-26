@@ -151,7 +151,7 @@ const Row = ({ review, selected, onPick }: { review: Review; selected: boolean; 
                 <span className="absolute inset-0"><ReviewCover imagePath={review.image_path} fill /></span>
             </span>
             <span className="flex-1 min-w-0">
-                <span className="block text-label leading-tight uppercase tracking-wide line-clamp-2 break-words">{review.title}</span>
+                <span className="text-label leading-tight uppercase tracking-wide line-clamp-2 break-words">{review.title}</span>
                 <span className="flex items-center gap-1.5 text-eyebrow uppercase tracking-wide text-nier-text-dark/70">
                     <TypeIcon type={review.type} size={11} />
                     <span className="tabular-nums">{releaseYear(review) ?? '—'}</span>
