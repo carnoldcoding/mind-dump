@@ -43,6 +43,12 @@ const Eyebrow = ({ children }: { children: ReactNode }) => (
 
 const STATUS_TAB: Record<string, string> = { todo: 'Queued', active: 'Started' };
 
+/** The stage in a word, or a finished Review's rating. */
+const stageText = (review: Review): string =>
+    review.status === 'done'
+        ? (typeof review.rating === 'number' ? review.rating.toFixed(1) : '—')
+        : STATUS_TAB[review.status ?? 'todo'];
+
 // ── the shelf ────────────────────────────────────────────────────────────
 
 /** A card: the cover with its stage tab and Needs you mark, then a foot of facts (R12). */
@@ -70,7 +76,7 @@ const Card = ({ review, selected, onPick, onHint }: {
                     <span className={`absolute top-0 left-0 z-10 px-1.5 py-0.5 text-eyebrow uppercase tracking-widest ${
                         review.status === 'active' ? 'bg-nier-dark text-nier-text-light' : review.status === 'done' ? 'bg-nier-text-light' : 'bg-nier-100-lighter'
                     }`}>
-                        {review.status === 'done' ? (typeof review.rating === 'number' ? review.rating.toFixed(1) : '—') : STATUS_TAB[review.status ?? 'todo']}
+                        {stageText(review)}
                     </span>
                     {needsYou(review) && <span aria-label="Needs you" className="absolute top-1 right-1 w-2 h-2 bg-nier-dark z-10" />}
                 </span>
@@ -86,17 +92,17 @@ const Card = ({ review, selected, onPick, onHint }: {
     );
 };
 
-/** The banded shelf: a sticky dark header for each band, then its cards three across (R11–R13). */
-export const Shelf = ({ lib, onPick, onHint, empty }: {
+type ShelfProps = {
     lib: Library;
     onPick: (review: Review) => void;
     onHint?: (text: string | null) => void;
     empty: string;
-}) => {
+};
+
+/** The bands of a shelf, whatever a band's heading and items look like. */
+const Bands = ({ lib, empty, children }: Pick<ShelfProps, 'lib' | 'empty'> & { children: (band: Band) => ReactNode }) => {
     const scope = useRef<HTMLDivElement>(null);
     useShelfFlip(scope, lib.shelf.map(keyOf).join() + lib.controls.sort);
-    const max = Math.max(1, ...lib.bands.map(b => b.items.length));
-    const selectedKey = lib.selected ? keyOf(lib.selected) : null;
 
     if (lib.loading) return <p className="text-body text-nier-text-dark/40 py-6 px-1">Loading…</p>;
     if (lib.error) return <p className="text-body py-6 px-1">Couldn't load the Library.</p>;
@@ -104,25 +110,78 @@ export const Shelf = ({ lib, onPick, onHint, empty }: {
 
     return (
         <div ref={scope}>
-            {lib.bands.map((band: Band) => (
-                <section key={band.label} aria-label={band.label} className="mb-3">
-                    <h3 data-k={`band-${band.label}`} className="sticky top-0 z-20 flex items-center gap-2 bg-nier-dark text-nier-text-light px-2 h-7 mb-2 text-eyebrow uppercase tracking-widest">
-                        <span className="whitespace-nowrap">{band.label}</span>
-                        <span aria-hidden="true" className="flex-1 flex gap-0.5 justify-end">
-                            {Array.from({ length: max }, (_, i) => <span key={i} className={`w-1.5 h-2.5 ${i < band.items.length ? 'bg-nier-text-light' : 'bg-nier-text-light/15'}`} />)}
-                        </span>
-                        <span className="tabular-nums w-5 text-right">{band.items.length}</span>
-                    </h3>
-                    <ul className="grid grid-cols-3 gap-2">
-                        {band.items.map(review => (
-                            <Card key={keyOf(review)} review={review} selected={keyOf(review) === selectedKey} onPick={onPick} onHint={onHint} />
-                        ))}
-                    </ul>
-                </section>
+            {lib.bands.map(band => (
+                <section key={band.label} aria-label={band.label} className="mb-3">{children(band)}</section>
             ))}
         </div>
     );
 };
+
+const HEADING = 'sticky top-0 z-20 flex items-center gap-2 bg-nier-dark text-nier-text-light px-2 h-7 text-eyebrow uppercase tracking-widest';
+
+/** The desktop's banded shelf: a sticky dark header for each band, then its cards three across (R11–R13). */
+export const Shelf = ({ lib, onPick, onHint, empty }: ShelfProps) => {
+    const max = Math.max(1, ...lib.bands.map(b => b.items.length));
+    return (
+        <Bands lib={lib} empty={empty}>
+            {band => <>
+                <h3 data-k={`band-${band.label}`} className={`${HEADING} mb-2`}>
+                    <span className="whitespace-nowrap">{band.label}</span>
+                    <span aria-hidden="true" className="flex-1 flex gap-0.5 justify-end">
+                        {Array.from({ length: max }, (_, i) => <span key={i} className={`w-1.5 h-2.5 ${i < band.items.length ? 'bg-nier-text-light' : 'bg-nier-text-light/15'}`} />)}
+                    </span>
+                    <span className="tabular-nums w-5 text-right">{band.items.length}</span>
+                </h3>
+                <ul className="grid grid-cols-3 gap-2">
+                    {band.items.map(review => (
+                        <Card key={keyOf(review)} review={review} selected={review === lib.selected} onPick={onPick} onHint={onHint} />
+                    ))}
+                </ul>
+            </>}
+        </Bands>
+    );
+};
+
+/** A phone's row: a small cover, the title, and one line of facts, all at one height (library-rows R1–R4). */
+const Row = ({ review, selected, onPick }: { review: Review; selected: boolean; onPick: (review: Review) => void }) => (
+    <li data-k={keyOf(review)}>
+        <button type="button" onClick={() => onPick(review)} aria-pressed={selected} aria-label={review.title}
+            className="relative w-full h-[72px] flex items-center gap-3 pr-3 text-left overflow-hidden bg-nier-100-lighter/80">
+            <span className="relative h-full aspect-[3/4] flex-shrink-0 overflow-hidden">
+                <span className="absolute inset-0"><ReviewCover imagePath={review.image_path} fill /></span>
+            </span>
+            <span className="flex-1 min-w-0">
+                <span className="text-label leading-tight uppercase tracking-wide line-clamp-2 break-words">{review.title}</span>
+                <span className="flex items-center gap-1.5 text-eyebrow uppercase tracking-wide text-nier-text-dark/70">
+                    <TypeIcon type={review.type} size={11} />
+                    <span className="tabular-nums">{releaseYear(review) ?? '—'}</span>
+                    <span aria-hidden="true">·</span>
+                    <span>{stageText(review)}</span>
+                </span>
+            </span>
+            {needsYou(review) && <span role="img" aria-label="Needs you" className="w-2 h-2 bg-nier-dark flex-shrink-0" />}
+            {/* Drawn over the cover, which would hide an outline. */}
+            {selected && <span aria-hidden="true" className="absolute inset-0 z-10 border-2 border-nier-dark pointer-events-none" />}
+        </button>
+    </li>
+);
+
+/** The phone's banded shelf: one column of rows, each band under its label and count (library-rows R1, R5). */
+export const RowShelf = ({ lib, onPick, empty }: ShelfProps) => (
+    <Bands lib={lib} empty={empty}>
+        {band => <>
+            <h3 data-k={`band-${band.label}`} className={`${HEADING} justify-between mb-1`}>
+                <span className="whitespace-nowrap">{band.label}</span>
+                <span className="tabular-nums">{band.items.length}</span>
+            </h3>
+            <ul className="flex flex-col gap-1">
+                {band.items.map(review => (
+                    <Row key={keyOf(review)} review={review} selected={review === lib.selected} onPick={onPick} />
+                ))}
+            </ul>
+        </>}
+    </Bands>
+);
 
 // ── the head ─────────────────────────────────────────────────────────────
 
